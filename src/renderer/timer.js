@@ -17,6 +17,7 @@ let cursor = null;
 let draftMs = null;
 
 function shownMs(now) {
+  if (view.done) return 0;
   if (!view.session && view.mode === 'down' && draftMs != null) return draftMs;
   if (!view.session) return view.mode === 'down' ? view.targetMs : 0;
   const extra = view.session.status === 'running' ? Math.max(0, now - view.sentAt) : 0;
@@ -79,6 +80,9 @@ function paintChrome() {
   const paused = view.session?.status === 'paused';
   document.body.classList.toggle('running', Boolean(running));
   document.body.classList.toggle('paused', Boolean(paused));
+  document.body.classList.toggle('finished', Boolean(view.done));
+  const doneLine = document.getElementById('done');
+  if (doneLine) doneLine.hidden = !view.done;
   upButton.setAttribute('aria-pressed', String(view.mode === 'up'));
   downButton.setAttribute('aria-pressed', String(view.mode === 'down'));
   upButton.disabled = view.locked;
@@ -91,7 +95,7 @@ function paintChrome() {
   secButton.setAttribute('aria-label', view.showSeconds ? 'Hide seconds' : 'Show seconds');
   presets.hidden = !view.countdownEditable;
   const active = view.tags.find((tag) => tag.id === view.activeTagId);
-  const name = active ? active.name : '';
+  const name = view.done && view.doneTag ? view.doneTag : (active ? active.name : '');
   if (document.activeElement !== tagInput && tagInput.value !== name) tagInput.value = name;
   miniTag.textContent = name || 'tag';
   tagList.replaceChildren();

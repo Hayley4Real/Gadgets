@@ -301,6 +301,91 @@ function dropStretch(state, from, until) {
   return replaceSession(state, { ...session, segments });
 }
 
+function locateSegment(state, segmentId) {
+  for (const session of state.sessions) {
+    const segment = session.segments.find((item) => item.id === segmentId);
+    if (segment) return { session, segment };
+  }
+  return null;
+}
+
+function statusFor(session, segments) {
+  if (!segments.some((segment) => segment.end == null)) return session.status === 'paused' ? 'paused' : 'done';
+  if (segments[segments.length - 1].end == null) return session.status === 'paused' ? 'paused' : 'running';
+  return 'done';
+}
+
+function putSession(state, session, segments, now) {
+  const sessions = state.sessions.filter((item) => item.id !== session.id);
+  if (!segments.length) return { ...state, sessions };
+  const status = statusFor(session, segments);
+  const next = { ...session, segments, status };
+  if (status === 'done' && elapsed(next, now) < 1000) return { ...state, sessions };
+  sessions.push(next);
+  return { ...state, sessions };
+}
+
+function deleteBlock(state, segmentId, now) {
+  const found = locateSegment(state, segmentId);
+  if (!found) throw new GlenError('That block is gone.');
+  const segments = found.session.segments.filter((segment) => segment.id !== segmentId);
+  return putSession(state, found.session, segments, now);
+}
+
+function retagBlock(state, segmentId, rawName) {
+  const name = cleanName(rawName);
+  if (!name) throw new GlenError('Name a tag first.');
+  const found = locateSegment(state, segmentId);
+  if (!found) throw new GlenError('That block is gone.');
+  let tags = state.tags;
+  let tag = tags.find((item) => item.name.toLowerCase() === name.toLowerCase());
+  if (!tag) {
+    tag = { id: id(), name, hue: hueFor(name) };
+    tags = [...tags, tag];
+  }
+  if (found.session.tagId === tag.id && tags === state.tags) return state;
+  const segment = found.segment;
+  const rest = found.session.segments.filter((item) => item.id !== segmentId);
+  if (!rest.length) {
+    const sessions = state.sessions.map((session) => (
+      session.id === found.session.id ? { ...session, tagId: tag.id } : session
+    ));
+    const activeTagId = segment.end == null ? tag.id : state.settings.activeTagId;
+    return { ...state, tags, sessions, settings: { ...state.settings, activeTagId } };
+  }
+  let sessions = state.sessions.filter((session) => session.id !== found.session.id);
+  const restStatus = statusFor(found.session, rest);
+  const restSession = { ...found.session, segments: rest, status: restStatus };
+  if (!(restStatus === 'done' && elapsed(restSession, rest[rest.length - 1].end || 0) < 1000)) sessions.push(restSession);
+  const open = segment.end == null;
+  sessions.push({
+    id: id(),
+    tagId: tag.id,
+    mode: found.session.mode,
+    status: open ? 'running' : 'done',
+    targetMs: found.session.mode === 'down' ? found.session.targetMs : null,
+    segments: [segment],
+  });
+  const activeTagId = open ? tag.id : state.settings.activeTagId;
+  return { ...state, tags, sessions, settings: { ...state.settings, activeTagId } };
+}
+
+function moveBlock(state, segmentId, patch, now) {
+  const found = locateSegment(state, segmentId);
+  if (!found) throw new GlenError('That block is gone.');
+  const nextStart = patch.start == null ? found.segment.start : patch.start;
+  if (patch.end === null && found.segment.end != null) throw new GlenError('That block has already ended.');
+  const nextEnd = patch.end === undefined ? found.segment.end : patch.end;
+  if (nextEnd != null && nextEnd <= nextStart) throw new GlenError('End has to be after the start.');
+  if (nextStart > now + 60000 || (nextEnd != null && nextEnd > now + 60000)) {
+    throw new GlenError('That time has not happened yet.');
+  }
+  const segments = found.session.segments.map((segment) => (
+    segment.id === segmentId ? { ...segment, start: nextStart, end: nextEnd } : segment
+  ));
+  return putSession(state, found.session, segments, now);
+}
+
 function tick(state, now) {
   const session = openSession(state);
   if (!session || session.status !== 'running' || session.mode !== 'down') return state;
@@ -439,6 +524,9 @@ module.exports = {
   pause,
   resume,
   dropStretch,
+  deleteBlock,
+  retagBlock,
+  moveBlock,
   tick,
   setMode,
   setShowSeconds,

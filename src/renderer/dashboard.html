@@ -23,7 +23,18 @@
         <section id="day-share" aria-label="This day by tag"></section>
         <section id="week-share" aria-label="This week by tag"></section>
       </div>
-      <section id="timeline" class="timeline" hidden aria-label="Hours"></section>
+      <div class="timeline-wrap">
+        <section id="timeline" class="timeline" hidden aria-label="Hours"></section>
+        <form id="block-card" class="block-card" hidden>
+          <h2 id="block-heading"></h2>
+          <label class="field">Tag <input id="block-tag" autocomplete="off" spellcheck="false"></label>
+          <div class="block-times">
+            <label class="field">Start <input id="block-start" autocomplete="off" spellcheck="false" inputmode="numeric"></label>
+            <label class="field">End <input id="block-end" autocomplete="off" spellcheck="false" inputmode="numeric"></label>
+          </div>
+          <button type="button" id="block-delete" class="delete">Delete</button>
+        </form>
+      </div>
     </main>
     <aside>
       <p class="kicker">Sync</p>

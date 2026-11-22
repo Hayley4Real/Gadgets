@@ -47,6 +47,7 @@ let connecting = null;
 let away = afk.fresh();
 let idleWatch = null;
 let meetings = { day: '', at: 0, items: [], error: null };
+let countdownDone = null;
 let meetingFlight = null;
 let meetingAgain = false;
 
@@ -62,7 +63,7 @@ function dashLive() {
 function broadcast() {
   const now = Date.now();
   live.dataPath = dataFile();
-  if (timerWin && !timerWin.isDestroyed()) timerWin.webContents.send('glen-timer', timerView(state, now));
+  if (timerWin && !timerWin.isDestroyed()) timerWin.webContents.send('glen-timer', timerView(state, now, { countdownDone }));
   if (dashWin && !dashWin.isDestroyed()) dashWin.webContents.send('glen-dashboard', dashboardView(state, dashboardDay(now), now, dashLive()));
 }
 function googleReady() {
@@ -194,8 +195,16 @@ async function runSync() {
 function ensureTick() {
   const running = model.openSession(state)?.status === 'running';
   if (running && !tickTimer) tickTimer = setInterval(() => {
+    const before = model.openSession(state);
     const next = model.tick(state, Date.now());
-    if (next !== state) commit(next);
+    if (next !== state) {
+      const after = model.openSession(next);
+      if (before && before.mode === 'down' && before.status === 'running' && !after) {
+        const tag = state.tags.find((item) => item.id === before.tagId);
+        countdownDone = { name: tag ? tag.name : '' };
+      }
+      commit(next);
+    }
   }, 200);
   if (running && !followTimer) followTimer = setInterval(() => markToday(), 60000);
   if (!running) {
@@ -327,7 +336,7 @@ function installMenu() {
 }
 function fail(error) { return { error: error.message || String(error) }; }
 function installIpc() {
-  ipcMain.handle('timer:get', () => timerView(state, Date.now()));
+  ipcMain.handle('timer:get', () => timerView(state, Date.now(), { countdownDone }));
   ipcMain.handle('dashboard:get', () => {
     const day = dashboardDay();
     scheduleMeetings(day, false);
@@ -354,9 +363,42 @@ function installIpc() {
     scheduleMeetings(selectedDay, true); broadcast(); return { ok: true };
   });
   ipcMain.handle('tag:commit', (_e, name) => apply((current) => model.commitTag(current, String(name || ''), Date.now())));
-  ipcMain.handle('mode:set', (_e, mode) => apply((current) => model.setMode(current, mode)));
+  ipcMain.handle('mode:set', (_e, mode) => { countdownDone = null; return apply((current) => model.setMode(current, mode)); });
   ipcMain.handle('seconds:set', (_e, show) => apply((current) => model.setShowSeconds(current, Boolean(show))));
-  ipcMain.handle('target:set', (_e, ms) => apply((current) => model.setTarget(current, Number(ms))));
+  ipcMain.handle('target:set', (_e, ms) => { countdownDone = null; return apply((current) => model.setTarget(current, Number(ms))); });
+  ipcMain.handle('block:edit', (_e, payload) => {
+    const input = payload && typeof payload === 'object' ? payload : {};
+    const key = String(input.key || '');
+    const segmentId = key.split('@')[0];
+    const day = key.slice(segmentId.length + 1);
+    if (!segmentId || !time.isDayKey(day)) return { error: 'That block is gone.' };
+    const patch = {};
+    if (typeof input.tag === 'string') patch.tagName = input.tag.slice(0, 40);
+    if (typeof input.start === 'string') {
+      const start = time.clockOnDay(day, input.start);
+      if (start == null) return { error: 'Use a time like 08:20.' };
+      patch.start = start;
+    }
+    if (typeof input.end === 'string') {
+      if (input.end.trim().toLowerCase() === 'now') patch.end = null;
+      else {
+        const end = time.clockOnDay(day, input.end);
+        if (end == null) return { error: 'Use a time like 10:05.' };
+        patch.end = end;
+      }
+    }
+    return apply((current) => {
+      let next = current;
+      if (patch.tagName != null) next = model.retagBlock(next, segmentId, patch.tagName);
+      if (patch.start != null || patch.end !== undefined) next = model.moveBlock(next, segmentId, patch, Date.now());
+      return next;
+    });
+  });
+  ipcMain.handle('block:delete', (_e, key) => {
+    const segmentId = String(key || '').split('@')[0];
+    if (!segmentId) return { error: 'That block is gone.' };
+    return apply((current) => model.deleteBlock(current, segmentId, Date.now()));
+  });
   ipcMain.handle('day-target:set', (_e, text) => {
     const ms = time.parseDayTarget(text);
     if (ms == null) return { error: 'Use hours, such as 6h.' };
@@ -366,12 +408,13 @@ function installIpc() {
     const group = payload && payload.group;
     const delta = Number(payload && payload.delta);
     if (!['h', 'm', 's'].includes(group) || !Number.isFinite(delta)) return { error: 'Unknown change.' };
+    countdownDone = null;
     return apply((current) => model.nudge(current, group, Math.max(-30, Math.min(30, Math.trunc(delta)))));
   });
   ipcMain.handle('run:toggle', () => {
     const open = model.openSession(state);
     const now = Date.now();
-    if (!open) return apply((current) => model.start(current, now));
+    if (!open) { countdownDone = null; return apply((current) => model.start(current, now)); }
     if (open.status === 'running') return apply((current) => model.pause(current, now));
     return apply((current) => model.resume(current, now));
   });

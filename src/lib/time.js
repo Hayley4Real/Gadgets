@@ -92,6 +92,17 @@ function formatDayTarget(ms) {
   return `${m}m`;
 }
 
+function clockOnDay(day, text) {
+  if (!isDayKey(day)) return null;
+  const match = String(text || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!match) return null;
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (hour > 23 || minute > 59) return null;
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y, m - 1, d, hour, minute).getTime();
+}
+
 function parseDayTarget(text) {
   const raw = String(text || '').trim().toLowerCase().replace(/\s+/g, '');
   if (!raw) return null;
@@ -171,6 +182,7 @@ module.exports = {
   clampDayTarget,
   formatDayTarget,
   parseDayTarget,
+  clockOnDay,
   formatLoose,
   formatBlock,
   toRfc3339,

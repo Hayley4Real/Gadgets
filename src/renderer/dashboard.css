@@ -31,7 +31,7 @@ button:focus-visible, input:focus-visible { outline: 1px solid rgba(26, 31, 28, 
 .week .wt { display: block; margin-top: 7px; font-variant-numeric: tabular-nums; font-size: 12px; letter-spacing: 0; text-transform: none; }
 .week .target { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid rgba(26, 31, 28, 0.55); z-index: 2; pointer-events: none; }
 .week .target.off { border-top-color: transparent; }
-.week .target button, .week .target input { pointer-events: auto; position: absolute; right: 0; top: -16px; border: 0; background: var(--paper); padding: 0 0 0 8px; color: var(--muted); font: inherit; font-size: 10px; font-weight: 500; letter-spacing: 0.16em; cursor: pointer; }
+.week .target button, .week .target input { pointer-events: auto; position: absolute; right: 0; top: -16px; border: 0; background: var(--paper); padding: 0 0 0 8px; color: var(--muted); font: inherit; font-size: 11px; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase; cursor: pointer; }
 .week .target input { width: 8ch; text-align: right; letter-spacing: 0.04em; text-transform: none; color: var(--ink); border-bottom: 1px solid var(--line); cursor: text; }
 .timeline { margin: 8px 0 12px; }
 .timeline-head { display: flex; justify-content: space-between; align-items: baseline; }
@@ -39,17 +39,35 @@ button:focus-visible, input:focus-visible { outline: 1px solid rgba(26, 31, 28, 
 .cal-key i { width: 22px; height: 8px; border: 1px dashed rgba(26, 31, 28, 0.45); background: rgba(26, 31, 28, 0.03); }
 .ruler { position: relative; height: 18px; margin: 14px 0 48px; }
 .ruler span { position: absolute; top: 0; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.lane { position: relative; height: 28px; margin-bottom: 42px; }
-.lane .gridline { position: absolute; top: -8px; bottom: -36px; width: 1px; background: rgba(26, 31, 28, 0.08); }
+.timeline-wrap { position: relative; }
+.lane { position: relative; height: 28px; margin-bottom: 12px; }
+.lane .gridline { position: absolute; top: -8px; bottom: 0; width: 1px; background: rgba(26, 31, 28, 0.08); }
 .bar, .meet { position: absolute; top: 0; height: 28px; }
-.bar .cap, .meet .cap { position: absolute; white-space: nowrap; line-height: 1.15; }
-.bar .cap { left: 0; bottom: calc(100% + 7px); }
+button.bar { border: 0; padding: 0; cursor: pointer; color: inherit; }
+.bar .cap { position: absolute; left: 0; bottom: calc(100% + 7px); white-space: nowrap; line-height: 1.15; }
 .bar .cap .name { display: block; font-family: "Instrument Serif", Palatino, serif; font-size: 16px; color: var(--ink); }
-.bar .cap .when, .meet .cap .when { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bar .cap .when { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .bar.end .cap { left: auto; right: 0; text-align: right; }
-.meet { border: 1px dashed rgba(26, 31, 28, 0.4); background: rgba(26, 31, 28, 0.035); }
-.meet .cap { top: calc(100% + 8px); left: 50%; transform: translateX(-50%); text-align: center; }
-.meet .cap .name { display: block; font-size: 12px; color: rgba(26, 31, 28, 0.62); }
+.bar.picked { outline: 1px solid var(--ink); outline-offset: 3px; }
+.meet {
+  border: 1px dashed rgba(26, 31, 28, 0.4); background: rgba(26, 31, 28, 0.035);
+  display: flex; align-items: center; justify-content: center; padding: 1px 4px; overflow: hidden; text-align: center;
+}
+.meet span {
+  display: block; max-width: 100%; max-height: 100%; overflow: hidden;
+  font-size: 11px; line-height: 1.15; color: rgba(26, 31, 28, 0.72);
+  overflow-wrap: anywhere;
+}
+.block-card {
+  position: absolute; z-index: 3; width: 280px; margin: 0;
+  background: var(--paper); border: 1px solid rgba(26, 31, 28, 0.18);
+  box-shadow: 0 16px 40px rgba(26, 31, 28, 0.08); padding: 18px 20px 16px;
+}
+.block-card h2 { margin: 0 0 14px; font-family: "Instrument Serif", Palatino, serif; font-weight: 400; font-size: 28px; letter-spacing: -0.03em; }
+.block-times { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.block-card .field { min-width: 0; }
+.block-card .field input { width: 100%; min-width: 0; }
+.block-card .delete { border: 0; background: transparent; padding: 0; color: var(--muted); font: inherit; font-size: 14px; cursor: pointer; }
 .timeline-note { margin: 0; color: var(--muted); font-size: 13px; }
 .shares { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; margin: 0 0 48px; }
 .share-total { margin: 8px 0 0; font-family: "Instrument Serif", Palatino, serif; font-size: 28px; }

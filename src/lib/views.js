@@ -5,7 +5,7 @@ const { openSession, elapsed } = require('./model');
 const { dayView } = require('./aggregate');
 const { dayBounds } = require('./meetings');
 
-function timerView(state, now) {
+function timerView(state, now, live = {}) {
   const open = openSession(state);
   let session = null;
   if (open) {
@@ -20,9 +20,12 @@ function timerView(state, now) {
     };
   }
   const mode = open ? open.mode : state.settings.mode;
-  const displayMs = session
-    ? (mode === 'down' ? session.remainingMs : session.elapsedMs)
-    : (mode === 'down' ? state.settings.targetMs : 0);
+  const done = !open && mode === 'down' && live.countdownDone ? live.countdownDone : null;
+  const displayMs = done
+    ? 0
+    : session
+      ? (mode === 'down' ? session.remainingMs : session.elapsedMs)
+      : (mode === 'down' ? state.settings.targetMs : 0);
   return {
     sentAt: now,
     mode,
@@ -32,7 +35,9 @@ function timerView(state, now) {
     tags: state.tags.map((tag) => ({ id: tag.id, name: tag.name })),
     session,
     locked: Boolean(open),
-    countdownEditable: !open && mode === 'down',
+    countdownEditable: !open && mode === 'down' && !done,
+    done: Boolean(done),
+    doneTag: done ? done.name || '' : '',
     face: mode === 'down'
       ? { kind: 'flip', groups: flipGroups(displayMs, state.settings.showSeconds) }
       : { kind: 'plain', text: formatStopwatch(displayMs) },
@@ -122,9 +127,12 @@ function timelineFor(day, blocks, meetings, tags) {
     if (!slice) continue;
     const tag = byId.get(block.tagId);
     bars.push({
+      key: block.key,
       name: tag ? tag.name : 'untagged',
       hue: tag ? tag.hue : 'slate',
       label: block.open && block.end === slice.end ? `${formatHM(slice.start)}–now` : `${formatHM(slice.start)}–${formatHM(slice.end)}`,
+      startLabel: formatHM(slice.start),
+      endLabel: block.open && block.end === slice.end ? 'now' : formatHM(slice.end),
       start: slice.start,
       end: slice.end,
     });
@@ -153,7 +161,15 @@ function timelineFor(day, blocks, meetings, tags) {
   const window = { start: windowStart, end: windowEnd };
   return {
     hours: hourMarks(windowStart, windowEnd),
-    bars: bars.map((bar) => ({ name: bar.name, hue: bar.hue, label: bar.label, ...place(bar.start, bar.end, window) })),
+    bars: bars.map((bar) => ({
+      key: bar.key,
+      name: bar.name,
+      hue: bar.hue,
+      label: bar.label,
+      startLabel: bar.startLabel,
+      endLabel: bar.endLabel,
+      ...place(bar.start, bar.end, window),
+    })),
     meetings: shown.map((mark) => ({ title: mark.title, label: mark.label, ...place(mark.start, mark.end, window) })),
   };
 }
