@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; script-src 'self'">
+  <title>Glen</title>
+  <link rel="stylesheet" href="timer.css">
+</head>
+<body data-app="timer">
+  <div class="instrument" id="instrument">
+    <button type="button" id="quit" class="close" aria-label="Quit">×</button>
+    <div class="edge">
+      <button type="button" id="minimize">Minimize</button>
+    </div>
+    <div id="face" aria-live="off"></div>
+    <div class="pulse" aria-hidden="true"></div>
+    <input id="tag" class="tag" list="tag-list" placeholder="tag" spellcheck="false" autocomplete="off" aria-label="tag">
+    <datalist id="tag-list"></datalist>
+    <div class="controls">
+      <div class="cluster">
+        <button type="button" id="up" aria-label="count up">Up</button>
+        <button type="button" id="down" aria-label="count down">Down</button>
+        <button type="button" id="run" aria-label="start">Start</button>
+        <button type="button" id="end" aria-label="end block" hidden>End</button>
+        <button type="button" id="sec" class="seconds" aria-label="Show seconds" hidden>Seconds</button>
+        <button type="button" id="day" aria-label="open the day">Day</button>
+      </div>
+      <div id="presets" hidden>
+        <button type="button" data-min="15" aria-label="15 minutes">15</button>
+        <button type="button" data-min="25" aria-label="25 minutes">25</button>
+        <button type="button" data-min="45" aria-label="45 minutes">45</button>
+      </div>
+    </div>
+  </div>
+  <div class="mini" id="mini" hidden>
+    <button type="button" id="restore" class="mini-face" aria-label="Show the timer">
+      <span id="mini-time">0:00</span>
+      <span id="mini-tag">tag</span>
+    </button>
+    <button type="button" id="quit-mini" class="close" aria-label="Quit">×</button>
+  </div>
+  <script src="clock.js"></script>
+  <script src="flip.js"></script>
+  <script src="timer.js"></script>
+</body>
+</html>

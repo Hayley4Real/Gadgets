@@ -1,0 +1,157 @@
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("fonts/instrument-sans-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("fonts/instrument-sans-500.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  --paper: #f6f3ec;
+  --ink: #f6f3ec;
+  --ink-dim: rgba(246, 243, 236, 0.62);
+  --ground: rgba(17, 20, 18, 0.94);
+  --line: rgba(246, 243, 236, 0.72);
+  --amber: #e0b56a;
+  --flap: #2a312c;
+  --flap-bottom: #232924;
+  font-family: "Instrument Sans", "Avenir Next", "Segoe UI", sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: transparent; color: var(--ink); user-select: none; }
+body { display: flex; padding: 10px; }
+
+.instrument, .mini {
+  -webkit-app-region: drag;
+  background: var(--ground);
+  border: 1px solid var(--line);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.62), 0 16px 36px rgba(0, 0, 0, 0.28);
+}
+.instrument {
+  position: relative;
+  width: 100%;
+  border-radius: 20px;
+  padding: 12px 22px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.instrument[hidden], .mini[hidden] { display: none; }
+
+.edge { width: 100%; display: flex; align-items: center; margin-bottom: 6px; }
+.edge button, .controls button, .mini-face {
+  -webkit-app-region: no-drag;
+  font: 500 11px/1 "Instrument Sans", sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+#minimize { padding: 6px 2px; color: var(--ink-dim); }
+#minimize:hover { color: var(--ink); }
+
+.close {
+  -webkit-app-region: no-drag;
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: rgba(246, 243, 236, 0.42);
+  font: 400 16px/22px "Instrument Sans", sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+}
+.close:hover, .close:focus-visible { color: var(--paper); background: rgba(246, 243, 236, 0.1); }
+
+#face { min-height: 78px; display: flex; align-items: center; justify-content: center; margin-top: 4px; }
+.plain { font-weight: 400; font-size: 76px; letter-spacing: -0.05em; line-height: 0.9; font-variant-numeric: tabular-nums; }
+.group { display: flex; gap: 4px; }
+.group.editable { cursor: text; }
+.flap { --h: 78px; position: relative; width: 48px; height: var(--h); perspective: 280px; }
+.flap .half, .flap .leaf { position: absolute; left: 0; width: 100%; height: calc(50% - 1px); overflow: hidden; background: var(--flap); }
+.flap .half.top, .flap .leaf { top: 0; border-radius: 5px 5px 1px 1px; }
+.flap .half.bottom { bottom: 0; border-radius: 1px 1px 5px 5px; background: var(--flap-bottom); }
+.flap span { position: absolute; left: 0; width: 100%; height: var(--h); line-height: var(--h); text-align: center; font-size: 48px; font-weight: 500; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; color: var(--paper); }
+.flap .half.bottom span { top: calc(var(--h) / -2); }
+.flap .leaf { z-index: 2; display: none; transform-origin: center bottom; backface-visibility: hidden; }
+.flap .leaf.play { display: block; animation: glen-flip 420ms ease-in forwards; }
+.flap.caret::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 6px; height: 1px; background: var(--paper); z-index: 4; }
+@keyframes glen-flip { to { transform: rotateX(-180deg); } }
+.colon { width: 16px; height: 78px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.colon i { width: 4px; height: 4px; border-radius: 50%; background: var(--paper); display: block; }
+.pulse { width: 18px; height: 1px; margin: 12px 0 0; background: transparent; }
+body.running .pulse { background: var(--amber); }
+body.paused .pulse { background: rgba(224, 181, 106, 0.45); }
+.tag { -webkit-app-region: no-drag; display: block; width: 100%; margin: 8px 0 0; border: 0; background: transparent; color: #e6d7c2; text-align: center; font: 400 13px/1.2 "Instrument Sans", sans-serif; letter-spacing: 0.2em; text-transform: lowercase; }
+.tag:focus { outline: none; }
+.tag::placeholder { color: rgba(230, 215, 194, 0.4); }
+.controls { -webkit-app-region: no-drag; width: 100%; margin-top: 16px; padding-top: 12px; border-top: 1px solid rgba(246, 243, 236, 0.14); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.cluster, #presets { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 2px; }
+.cluster button, #presets button { padding: 7px 8px; border-radius: 999px; }
+.cluster button[aria-pressed="true"] { background: var(--paper); color: #161a17; }
+.cluster button:disabled { color: rgba(246, 243, 236, 0.28); }
+.seconds { margin-left: 4px; border: 1px solid var(--line) !important; padding: 7px 12px !important; letter-spacing: 0.08em !important; text-transform: none; }
+.seconds[aria-pressed="true"] { background: var(--paper); color: #161a17; border-color: var(--paper) !important; }
+#presets button { color: var(--ink-dim); }
+button:focus-visible { outline: 1px solid var(--paper); outline-offset: 3px; }
+.no-drag { -webkit-app-region: no-drag; }
+
+.mini {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+  padding: 0 34px 0 16px;
+}
+.mini .close { top: 50%; right: 8px; transform: translateY(-50%); }
+.mini-face {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.mini-time {
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--paper);
+}
+.mini-tag {
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  text-transform: lowercase;
+  color: #e6d7c2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flap .leaf.play { display: none; animation: none; }
+}

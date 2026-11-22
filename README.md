@@ -1,1 +1,63 @@
-# Gadgets
+# Glen
+
+A quiet timer for a Mac. It sits above your other windows. You count up, or count down on a split-flap clock, and you name what the time was for. The day view reads that time. Nothing is sent anywhere unless you choose Google Calendar or Grok.
+
+## Run it on a Mac
+
+You need macOS and Node.js 18 or newer. In this folder:
+
+```bash
+npm install
+npm start
+```
+
+`npm install` downloads Electron. The first launch is an unsigned copy of that binary, so macOS may refuse it. If it does: System Settings → Privacy & Security → Open Anyway. From this folder you can also run:
+
+```bash
+xattr -dr com.apple.quarantine node_modules/electron
+```
+
+The timer is a frameless window. Drag it by the dark panel. It stays on top of other windows, including fullscreen spaces. **Day**, or Command-D, opens the larger day view.
+
+**Minimize** shortens the window to a thin bar of the same width. The bar shows the time and the tag. Click the bar to open the timer again. A small × in the corner quits, on the full timer and on the bar.
+
+## Timing
+
+Type a tag and press Return. **Start** begins the block. **Pause** holds it. **End** saves it.
+
+**Up** is a stopwatch. **Down** is the flap clock. Click the clock, or one flap, and type the digits. **15**, **25**, and **45** set minutes. **Seconds** shows or hides the seconds flaps.
+
+The day view shows the week as columns, how the day and the week split across tags, and the day’s blocks underneath.
+
+## Where the history lives
+
+```text
+~/Library/Application Support/Glen/glen-data.json
+```
+
+## Sync
+
+The default is **On this Mac**. Choose Google Calendar or Grok in the day view. Glen ships with no client id, client secret, or API key.
+
+### Google Calendar
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), enable the Google Calendar API.
+2. Create an OAuth client of type **Desktop app**.
+3. In Glen, choose Google Calendar, paste the client id and secret (or import the JSON), and press Connect.
+4. The browser signs you in. Glen listens on `http://127.0.0.1` with PKCE. The scope is `https://www.googleapis.com/auth/calendar.events`.
+
+Each tagged block is created once and updated in place.
+
+### Grok
+
+1. Create an API key at [console.x.ai](https://console.x.ai/).
+2. In Glen, choose Grok, paste the key, and press Save.
+3. Glen uploads `glen-YYYY-MM-DD.md` and replaces that day’s file.
+
+A management key and collection are optional, so the same file can be searched in Grok.
+
+## Tests
+
+```bash
+npm test
+```

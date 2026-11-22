@@ -1,0 +1,19 @@
+{
+  "name": "glen",
+  "productName": "Glen",
+  "version": "1.0.0",
+  "description": "A quiet always-on-top Mac timer. Count up or down, keep the day by tag, and optionally sync that day to Google Calendar or Grok.",
+  "main": "src/main/main.js",
+  "private": true,
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "smoke": "electron . --glen-smoke"
+  },
+  "devDependencies": {
+    "electron": "^35.7.5"
+  }
+}

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'">
+  <title>Glen</title>
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+<body data-app="day">
+  <div class="shell">
+    <main>
+      <header class="day-head">
+        <p class="mark">Glen</p>
+        <div class="nav">
+          <button type="button" id="earlier">earlier</button>
+          <h1 id="heading"></h1>
+          <button type="button" id="later">later</button>
+        </div>
+        <p id="total" class="total"></p>
+      </header>
+      <div id="week" class="week" aria-label="Week"></div>
+      <div class="shares">
+        <section id="day-share" aria-label="This day by tag"></section>
+        <section id="week-share" aria-label="This week by tag"></section>
+      </div>
+      <p id="blocks-label" class="kicker blocks-label">Blocks</p>
+      <div id="tags" class="tags"></div>
+    </main>
+    <aside>
+      <p class="kicker">Sync</p>
+      <p class="lede">The day stays on this Mac unless you send it somewhere.</p>
+      <div class="choices" role="radiogroup" aria-label="Where the day goes">
+        <label><input type="radio" name="where" value="off"> On this Mac</label>
+        <label><input type="radio" name="where" value="google"> Google Calendar</label>
+        <label><input type="radio" name="where" value="grok"> Grok</label>
+      </div>
+      <p id="status" class="status" aria-live="polite"></p>
+      <form id="google-fields" hidden>
+        <p class="help">A Desktop OAuth client you create in Google Cloud. Glen does not include a client id.</p>
+        <label class="field">Client ID <input id="client-id" autocomplete="off" spellcheck="false"></label>
+        <label class="field">Client secret <input id="client-secret" type="password" autocomplete="off" spellcheck="false"></label>
+        <label class="field">Calendar <input id="calendar-id" autocomplete="off" spellcheck="false" placeholder="primary"></label>
+        <div class="row">
+          <button type="button" id="google-save">Save</button>
+          <button type="button" id="google-import">Import JSON</button>
+          <button type="button" id="google-connect">Connect</button>
+          <button type="button" id="google-disconnect">Disconnect</button>
+          <button type="button" id="google-forget">Forget</button>
+        </div>
+      </form>
+      <form id="grok-fields" hidden>
+        <p class="help">Your own key from console.x.ai. Glen uploads one markdown file per day and replaces that day’s file.</p>
+        <label class="field">API key <input id="api-key" type="password" autocomplete="off" spellcheck="false"></label>
+        <label class="field">Management key <input id="management-key" type="password" autocomplete="off" spellcheck="false"></label>
+        <label class="field">Collection <input id="collection-id" autocomplete="off" spellcheck="false"></label>
+        <div class="row">
+          <button type="button" id="grok-save">Save</button>
+          <button type="button" id="grok-check">Check</button>
+          <button type="button" id="grok-create">Create collection</button>
+          <button type="button" id="grok-forget">Forget</button>
+        </div>
+      </form>
+      <button type="button" id="sync-now" class="quiet">Sync now</button>
+      <p id="path" class="path"></p>
+    </aside>
+  </div>
+  <script src="dashboard.js"></script>
+</body>
+</html>
