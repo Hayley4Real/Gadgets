@@ -1,8 +1,9 @@
 const {
-  dayKey, weekDays, headingFor, weekdayShort, formatLoose, formatStopwatch, flipGroups, formatHM,
+  dayKey, weekDays, headingFor, weekdayShort, formatLoose, formatStopwatch, flipGroups, formatHM, formatDayTarget,
 } = require('./time');
 const { openSession, elapsed } = require('./model');
 const { dayView } = require('./aggregate');
+const { dayBounds } = require('./meetings');
 
 function timerView(state, now) {
   const open = openSession(state);
@@ -84,6 +85,79 @@ function combineShare(days) {
   };
 }
 
+function clipInterval(start, end, bounds) {
+  const from = Math.max(start, bounds.start);
+  const to = Math.min(end, bounds.end);
+  if (!(to > from)) return null;
+  return { start: from, end: to };
+}
+
+function hourMarks(start, end) {
+  const marks = [];
+  const span = end - start || 1;
+  const cursor = new Date(start);
+  while (cursor.getTime() <= end + 500 && marks.length < 30) {
+    const at = cursor.getTime();
+    const hour = cursor.getHours();
+    const label = at === end && hour === 0 && at !== start ? '24' : String(hour);
+    marks.push({ label, left: ((at - start) / span) * 100 });
+    cursor.setHours(cursor.getHours() + 1);
+  }
+  return marks;
+}
+
+function place(start, end, window) {
+  const span = window.end - window.start || 1;
+  const left = ((Math.max(start, window.start) - window.start) / span) * 100;
+  const right = ((Math.min(end, window.end) - window.start) / span) * 100;
+  return { left, width: Math.max(0, right - left) };
+}
+
+function timelineFor(day, blocks, meetings, tags) {
+  const bounds = dayBounds(day);
+  const byId = new Map((tags || []).map((tag) => [tag.tagId, tag]));
+  const bars = [];
+  for (const block of blocks || []) {
+    const slice = clipInterval(block.start, block.end, bounds);
+    if (!slice) continue;
+    const tag = byId.get(block.tagId);
+    bars.push({
+      name: tag ? tag.name : 'untagged',
+      hue: tag ? tag.hue : 'slate',
+      label: block.open && block.end === slice.end ? `${formatHM(slice.start)}–now` : `${formatHM(slice.start)}–${formatHM(slice.end)}`,
+      start: slice.start,
+      end: slice.end,
+    });
+  }
+  const shown = [];
+  for (const meeting of meetings || []) {
+    if (!meeting || typeof meeting.start !== 'number' || typeof meeting.end !== 'number') continue;
+    const slice = clipInterval(meeting.start, meeting.end, bounds);
+    if (!slice) continue;
+    shown.push({
+      title: String(meeting.title || 'Busy'),
+      label: `${formatHM(slice.start)}–${formatHM(slice.end)}`,
+      start: slice.start,
+      end: slice.end,
+    });
+  }
+  if (!bars.length && !shown.length) return null;
+  const points = [...bars, ...shown].flatMap((item) => [item.start, item.end]);
+  const earliest = new Date(Math.min(...points));
+  earliest.setMinutes(0, 0, 0);
+  const latest = new Date(Math.max(...points));
+  if (latest.getMinutes() || latest.getSeconds() || latest.getMilliseconds()) latest.setHours(latest.getHours() + 1, 0, 0, 0);
+  const windowStart = earliest.getTime();
+  let windowEnd = latest.getTime();
+  if (windowEnd <= windowStart) windowEnd = windowStart + 60 * 60 * 1000;
+  const window = { start: windowStart, end: windowEnd };
+  return {
+    hours: hourMarks(windowStart, windowEnd),
+    bars: bars.map((bar) => ({ name: bar.name, hue: bar.hue, label: bar.label, ...place(bar.start, bar.end, window) })),
+    meetings: shown.map((mark) => ({ title: mark.title, label: mark.label, ...place(mark.start, mark.end, window) })),
+  };
+}
+
 function dashboardView(state, day, now, live = {}) {
   const today = dayKey(now);
   const selected = day || today;
@@ -98,6 +172,9 @@ function dashboardView(state, day, now, live = {}) {
     today: view.day === today,
   }));
   const peakMs = week.reduce((max, item) => Math.max(max, item.totalMs), 0);
+  const dayTargetMs = state.settings.dayTargetMs ?? (6 * 60 * 60 * 1000);
+  const scaleMs = Math.max(peakMs, dayTargetMs, 1);
+  const meetingItems = live.meetingsDay === selected && Array.isArray(live.meetings) ? live.meetings : [];
   return {
     sentAt: now,
     today,
@@ -113,6 +190,11 @@ function dashboardView(state, day, now, live = {}) {
     },
     weekShare: combineShare(days),
     peakMs,
+    dayTargetMs,
+    dayTargetLabel: formatDayTarget(dayTargetMs),
+    scaleMs,
+    timeline: timelineFor(selected, detail.blocks, meetingItems, detail.tags),
+    meetingsError: live.meetingsDay === selected ? (live.meetingsError || null) : null,
     week,
     sync: {
       target: state.settings.syncTarget,
@@ -138,4 +220,4 @@ function dashboardView(state, day, now, live = {}) {
   };
 }
 
-module.exports = { timerView, dashboardView, statusLine };
+module.exports = { timerView, dashboardView, statusLine, timelineFor };

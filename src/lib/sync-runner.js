@@ -151,4 +151,4 @@ async function syncDays({ state, days, now, fetchImpl }) {
   };
 }
 
-module.exports = { canSync, syncDays };
+module.exports = { canSync, syncDays, accessTokenFor };

@@ -7,7 +7,8 @@ const model = require('../lib/model');
 const time = require('../lib/time');
 const { touchedDays } = require('../lib/aggregate');
 const { timerView, dashboardView } = require('../lib/views');
-const { canSync, syncDays } = require('../lib/sync-runner');
+const { canSync, syncDays, accessTokenFor } = require('../lib/sync-runner');
+const { dayBounds, glenEventIds, shapeMeetings } = require('../lib/meetings');
 const grok = require('../lib/grok');
 const google = require('../lib/google');
 const windows = require('../lib/windows');
@@ -45,6 +46,9 @@ let syncTimer = null;
 let connecting = null;
 let away = afk.fresh();
 let idleWatch = null;
+let meetings = { day: '', at: 0, items: [], error: null };
+let meetingFlight = null;
+let meetingAgain = false;
 
 function dataFile() { return path.join(app.getPath('userData'), 'glen-data.json'); }
 function clip(message) {
@@ -52,11 +56,59 @@ function clip(message) {
   return text.length > 280 ? `${text.slice(0, 277)}…` : text;
 }
 function dashboardDay(now = Date.now()) { return selectedDay || time.dayKey(now); }
+function dashLive() {
+  return { ...live, dataPath: dataFile(), meetings: meetings.items, meetingsDay: meetings.day, meetingsError: meetings.error };
+}
 function broadcast() {
   const now = Date.now();
   live.dataPath = dataFile();
   if (timerWin && !timerWin.isDestroyed()) timerWin.webContents.send('glen-timer', timerView(state, now));
-  if (dashWin && !dashWin.isDestroyed()) dashWin.webContents.send('glen-dashboard', dashboardView(state, dashboardDay(now), now, live));
+  if (dashWin && !dashWin.isDestroyed()) dashWin.webContents.send('glen-dashboard', dashboardView(state, dashboardDay(now), now, dashLive()));
+}
+function googleReady() {
+  const googleSettings = state.settings.google;
+  return Boolean(googleSettings.clientId && googleSettings.tokens?.refreshToken);
+}
+function scheduleMeetings(day, force) {
+  if (!googleReady()) {
+    if (meetings.items.length || meetings.error || meetings.day) {
+      meetings = { day: '', at: 0, items: [], error: null };
+      broadcast();
+    }
+    return;
+  }
+  if (!force && meetings.day === day && Date.now() - meetings.at < 60000) return;
+  if (meetingFlight) {
+    if (force) meetingAgain = true;
+    return;
+  }
+  meetingFlight = pullMeetings(day).finally(() => {
+    meetingFlight = null;
+    if (meetingAgain) { meetingAgain = false; scheduleMeetings(dashboardDay(), true); }
+  });
+}
+async function pullMeetings(day) {
+  try {
+    const run = async (force) => {
+      const token = await accessTokenFor(state, fetch, (next) => {
+        commit(model.setGoogleTokens(state, next), { sync: false });
+      }, force);
+      const bounds = dayBounds(day);
+      return google.listEvents({
+        fetchImpl: fetch, token, calendarId: state.settings.google.calendarId,
+        timeMin: bounds.start, timeMax: bounds.end,
+      });
+    };
+    let items;
+    try { items = await run(false); }
+    catch (err) { if (err.status !== 401) throw err; items = await run(true); }
+    if (dashboardDay() !== day) return;
+    meetings = { day, at: Date.now(), items: shapeMeetings(items, glenEventIds(state, day)), error: null };
+  } catch (err) {
+    if (dashboardDay() !== day) return;
+    meetings = { day, at: Date.now(), items: [], error: clip(err.message) };
+  }
+  broadcast();
 }
 function noteDirty(before, after) {
   const now = Date.now();
@@ -276,7 +328,11 @@ function installMenu() {
 function fail(error) { return { error: error.message || String(error) }; }
 function installIpc() {
   ipcMain.handle('timer:get', () => timerView(state, Date.now()));
-  ipcMain.handle('dashboard:get', () => dashboardView(state, dashboardDay(), Date.now(), { ...live, dataPath: dataFile() }));
+  ipcMain.handle('dashboard:get', () => {
+    const day = dashboardDay();
+    scheduleMeetings(day, false);
+    return dashboardView(state, day, Date.now(), dashLive());
+  });
   ipcMain.handle('window:collapse', () => {
     if (!timerWin || timerWin.isDestroyed()) return { ok: false };
     placeTimer(windows.TIMER_MINI);
@@ -291,16 +347,21 @@ function installIpc() {
   ipcMain.handle('dashboard:open', () => { createDashboard(); return { ok: true }; });
   ipcMain.handle('dashboard:day', (_e, day) => {
     if (!time.isDayKey(day)) return { error: 'Unknown day.' };
-    selectedDay = day; broadcast(); return { ok: true };
+    selectedDay = day; scheduleMeetings(day, true); broadcast(); return { ok: true };
   });
   ipcMain.handle('dashboard:shift', (_e, delta) => {
     selectedDay = time.shiftDay(dashboardDay(), Number(delta) === -1 ? -1 : 1);
-    broadcast(); return { ok: true };
+    scheduleMeetings(selectedDay, true); broadcast(); return { ok: true };
   });
   ipcMain.handle('tag:commit', (_e, name) => apply((current) => model.commitTag(current, String(name || ''), Date.now())));
   ipcMain.handle('mode:set', (_e, mode) => apply((current) => model.setMode(current, mode)));
   ipcMain.handle('seconds:set', (_e, show) => apply((current) => model.setShowSeconds(current, Boolean(show))));
   ipcMain.handle('target:set', (_e, ms) => apply((current) => model.setTarget(current, Number(ms))));
+  ipcMain.handle('day-target:set', (_e, text) => {
+    const ms = time.parseDayTarget(text);
+    if (ms == null) return { error: 'Use hours, such as 6h.' };
+    return apply((current) => model.setDayTarget(current, ms));
+  });
   ipcMain.handle('target:nudge', (_e, payload) => {
     const group = payload && payload.group;
     const delta = Number(payload && payload.delta);
@@ -347,12 +408,19 @@ function installIpc() {
         commit(model.setGoogleTokens(state, tokens));
         commit(model.setSyncStatus(state, { target: state.settings.syncTarget, error: null, at: state.settings.syncStatus?.at || null }));
         if (state.settings.syncTarget === 'google') markToday();
+        scheduleMeetings(dashboardDay(), true);
         return { ok: true };
       }).catch((err) => fail(err)).finally(() => { connecting = null; live.googleConnecting = false; broadcast(); });
     return connecting;
   });
-  ipcMain.handle('google:disconnect', () => apply((current) => model.clearGoogleTokens(current)));
-  ipcMain.handle('google:forget', () => apply((current) => model.forgetGoogle(current)));
+  ipcMain.handle('google:disconnect', () => {
+    meetings = { day: '', at: 0, items: [], error: null };
+    return apply((current) => model.clearGoogleTokens(current));
+  });
+  ipcMain.handle('google:forget', () => {
+    meetings = { day: '', at: 0, items: [], error: null };
+    return apply((current) => model.forgetGoogle(current));
+  });
   ipcMain.handle('grok:save', (_e, payload) => {
     const input = payload && typeof payload === 'object' ? payload : {};
     const result = apply((current) => model.saveGrok(current, {

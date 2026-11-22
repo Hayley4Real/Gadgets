@@ -75,6 +75,37 @@ function clampTarget(ms) {
   return Math.min(MAX_SECONDS * 1000, Math.max(0, n));
 }
 
+const DAY_TARGET_MAX = 24 * 60 * 60 * 1000;
+
+function clampDayTarget(ms) {
+  const minutes = Math.round((Number(ms) || 0) / 60000);
+  return Math.min(24 * 60, Math.max(0, minutes)) * 60000;
+}
+
+function formatDayTarget(ms) {
+  const minutes = Math.round((Number(ms) || 0) / 60000);
+  if (minutes <= 0) return '0';
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h && m) return `${h}h ${m}m`;
+  if (h) return `${h}h`;
+  return `${m}m`;
+}
+
+function parseDayTarget(text) {
+  const raw = String(text || '').trim().toLowerCase().replace(/\s+/g, '');
+  if (!raw) return null;
+  let ms = null;
+  const hm = raw.match(/^(\d+(?:\.\d+)?)h(?:(\d+)m)?$/);
+  const onlyMinutes = raw.match(/^(\d+)m$/);
+  if (hm) ms = Number(hm[1]) * 3600000 + (hm[2] ? Number(hm[2]) * 60000 : 0);
+  else if (onlyMinutes) ms = Number(onlyMinutes[1]) * 60000;
+  else if (/^\d+(?:\.\d+)?$/.test(raw)) ms = Number(raw) * 3600000;
+  else return null;
+  if (!Number.isFinite(ms) || ms < 0 || ms > DAY_TARGET_MAX) return null;
+  return clampDayTarget(ms);
+}
+
 function formatLoose(ms) {
   const minutes = Math.round(ms / 60000);
   if (minutes < 1) return `${Math.max(1, Math.round(ms / 1000))}s`;
@@ -137,6 +168,9 @@ module.exports = {
   compactClock,
   nudgeTarget,
   clampTarget,
+  clampDayTarget,
+  formatDayTarget,
+  parseDayTarget,
   formatLoose,
   formatBlock,
   toRfc3339,

@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('glen', {
   setMode: (mode) => ipcRenderer.invoke('mode:set', mode),
   setSeconds: (show) => ipcRenderer.invoke('seconds:set', show),
   setTarget: (ms) => ipcRenderer.invoke('target:set', ms),
+  setDayTarget: (text) => ipcRenderer.invoke('day-target:set', text),
   nudge: (group, delta) => ipcRenderer.invoke('target:nudge', { group, delta }),
   toggleRun: () => ipcRenderer.invoke('run:toggle'),
   endRun: () => ipcRenderer.invoke('run:end'),

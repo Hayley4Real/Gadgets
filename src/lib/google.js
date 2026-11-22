@@ -141,6 +141,26 @@ async function deleteEvent({ fetchImpl, token, calendarId, eventId }) {
   return { deleted: true };
 }
 
+async function listEvents({ fetchImpl, token, calendarId, timeMin, timeMax }) {
+  const items = [];
+  let pageToken = '';
+  for (let page = 0; page < 5; page += 1) {
+    const url = new URL(`${calendarBase(calendarId)}/events`);
+    url.searchParams.set('timeMin', toRfc3339(timeMin));
+    url.searchParams.set('timeMax', toRfc3339(timeMax));
+    url.searchParams.set('singleEvents', 'true');
+    url.searchParams.set('orderBy', 'startTime');
+    url.searchParams.set('maxResults', '100');
+    if (pageToken) url.searchParams.set('pageToken', pageToken);
+    const res = await fetchImpl(url, { headers: authHeaders(token) });
+    const body = await readJson(res);
+    if (Array.isArray(body?.items)) items.push(...body.items);
+    if (!body?.nextPageToken) break;
+    pageToken = body.nextPageToken;
+  }
+  return items;
+}
+
 async function findEvent({ fetchImpl, token, calendarId, blockKey }) {
   const url = new URL(`${calendarBase(calendarId)}/events`);
   url.searchParams.set('privateExtendedProperty', `glenBlockId=${blockKey}`);
@@ -164,5 +184,5 @@ function parseCredentialsJson(text) {
 module.exports = {
   SCOPE, AUTH_URL, TOKEN_URL, pkce, randomState, buildAuthUrl, page, tokensFrom,
   exchangeCode, refreshAccessToken, eventBody, planGoogle, insertEvent, patchEvent,
-  deleteEvent, findEvent, parseCredentialsJson, calendarBase,
+  deleteEvent, findEvent, listEvents, parseCredentialsJson, calendarBase,
 };

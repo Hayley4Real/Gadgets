@@ -29,7 +29,7 @@ Type a tag and press Return. **Start** begins the block. **Pause** holds it. **E
 
 A count-up leaves out sleep, a closed lid, and the lock screen on its own. If the Mac stays awake and you do not touch the mouse or the keyboard for 5 minutes, Glen marks that stretch from the moment you stopped. When you come back it asks whether to keep it. The stretch stays unless you drop it. A countdown is left alone.
 
-The day view shows the week as columns, how the day and the week split across tags, and the day’s blocks underneath.
+The day view shows the week as columns, with a mark for the day’s target. It starts at 6h. Click the mark and type another, such as 5h or 7h 30m. The selected day is a timeline of tagged blocks. Meetings already on Google Calendar sit in that same day when Calendar is connected. The day and the week still split across tags.
 
 ## Where the history lives
 

@@ -3,8 +3,7 @@ const total = document.getElementById('total');
 const week = document.getElementById('week');
 const dayShare = document.getElementById('day-share');
 const weekShareEl = document.getElementById('week-share');
-const blocksLabel = document.getElementById('blocks-label');
-const tags = document.getElementById('tags');
+const timeline = document.getElementById('timeline');
 const status = document.getElementById('status');
 const pathLine = document.getElementById('path');
 const googleForm = document.getElementById('google-fields');
@@ -38,31 +37,73 @@ function legendMarkup(rows) {
 function shareMarkup(label, totalLabel, rows) {
   return `<p class="kicker">${esc(label)}</p><p class="share-total">${esc(totalLabel)}</p>${stackMarkup(rows)}${legendMarkup(rows)}`;
 }
+function renderWeek(view) {
+  const input = document.getElementById('day-target-input');
+  const draft = input && document.activeElement === input ? input.value : null;
+  const scale = view.scaleMs || 1;
+  const grid = view.week.map((day) => {
+    const height = day.totalMs ? Math.max(2, Math.round((day.totalMs / scale) * 96)) : 0;
+    const cls = `${day.selected ? 'selected' : ''} ${day.today ? 'today' : ''}`.trim();
+    return `<button type="button" data-day="${esc(day.day)}" class="${cls}" aria-label="${esc(day.weekday)} ${esc(day.totalLabel)}"><span class="wd">${esc(day.weekday)}</span><span class="col" aria-hidden="true"><i style="height:${height}px"></i></span><span class="wt">${esc(day.totalLabel)}</span></button>`;
+  }).join('');
+  const mark = view.dayTargetMs > 0 ? (view.dayTargetMs / scale) * 96 : 96;
+  const label = view.dayTargetMs > 0 ? view.dayTargetLabel : 'target';
+  week.innerHTML = `<div class="target${view.dayTargetMs > 0 ? '' : ' off'}" style="bottom:calc(20px + ${mark}px)"><button type="button" id="day-target">${esc(label)}</button></div><div class="week-grid">${grid}</div>`;
+  if (draft != null) openTargetEditor(draft);
+}
+function renderTimeline(view) {
+  const line = view.timeline;
+  if (!line || (!line.bars.length && !line.meetings.length)) {
+    timeline.hidden = true;
+    timeline.replaceChildren();
+    return;
+  }
+  timeline.hidden = false;
+  const hours = line.hours.map((hour, index) => {
+    const edge = index === 0 ? 'left:0' : (index === line.hours.length - 1 ? 'right:0' : `left:${hour.left}%;transform:translateX(-50%)`);
+    return `<span style="${edge}">${esc(hour.label)}</span>`;
+  }).join('');
+  const lines = line.hours.map((hour) => `<s class="gridline" style="left:${hour.left}%"></s>`).join('');
+  const bars = line.bars.map((bar) => `<div class="bar ${esc(bar.hue)}${bar.left + bar.width > 88 ? ' end' : ''}" style="left:${bar.left}%;width:${bar.width}%"><span class="cap"><span class="name">${esc(bar.name)}</span><span class="when">${esc(bar.label)}</span></span></div>`).join('');
+  const meetings = line.meetings.map((meeting) => `<div class="meet" style="left:${meeting.left}%;width:${Math.max(meeting.width, 0.6)}%"><span class="cap"><span class="name">${esc(meeting.title)}</span><span class="when">${esc(meeting.label)}</span></span></div>`).join('');
+  const key = line.meetings.length ? '<p class="cal-key"><i></i> on the calendar</p>' : '';
+  const note = view.meetingsError ? `<p class="timeline-note">${esc(view.meetingsError)}</p>` : '';
+  timeline.innerHTML = `<div class="timeline-head"><p class="kicker">Hours</p>${key}</div><div class="ruler">${hours}</div><div class="lane">${lines}${bars}${meetings}</div>${note}`;
+}
 function renderDay(view) {
   heading.textContent = view.heading;
   total.textContent = view.totalLabel;
-  const peak = view.peakMs || 1;
-  week.replaceChildren();
-  for (const day of view.week) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.dataset.day = day.day;
-    button.className = `${day.selected ? 'selected' : ''} ${day.today ? 'today' : ''}`.trim();
-    const height = day.totalMs ? Math.max(6, Math.round((day.totalMs / peak) * 120)) : 0;
-    button.innerHTML = `<span class="wd">${esc(day.weekday)}</span><span class="col" aria-hidden="true"><span style="height:${height}px"></span></span><span class="wt">${esc(day.totalLabel)}</span>`;
-    week.append(button);
-  }
+  renderWeek(view);
   dayShare.innerHTML = shareMarkup('Day', view.dayShare ? view.dayShare.totalLabel : view.totalLabel, view.dayShare ? view.dayShare.tags : []);
   weekShareEl.innerHTML = shareMarkup('Week', view.weekShare ? view.weekShare.totalLabel : '', view.weekShare ? view.weekShare.tags : []);
-  tags.replaceChildren();
-  blocksLabel.hidden = !view.tags.length;
-  for (const tag of view.tags) {
-    const section = document.createElement('section');
-    section.className = 'tag-block';
-    const items = tag.blocks.map((block) => `<li class="${block.open ? 'open' : ''}"><span>${esc(block.label)}</span><span>${esc(block.duration)}</span></li>`).join('');
-    section.innerHTML = `<header><h2>${esc(tag.name)}</h2><span class="spent">${esc(tag.totalLabel)}</span></header><ul class="blocks">${items}</ul>`;
-    tags.append(section);
-  }
+  renderTimeline(view);
+}
+function openTargetEditor(draft) {
+  const button = document.getElementById('day-target');
+  if (!button) return;
+  const input = document.createElement('input');
+  input.id = 'day-target-input';
+  input.value = draft == null ? button.textContent : draft;
+  input.setAttribute('aria-label', 'Day target');
+  input.spellcheck = false;
+  input.autocomplete = 'off';
+  button.replaceWith(input);
+  input.focus();
+  if (draft == null) input.select();
+  const finish = (save) => {
+    input.removeEventListener('blur', onBlur);
+    input.removeEventListener('keydown', onKey);
+    if (input.isConnected) input.remove();
+    const done = save ? glen.setDayTarget(input.value) : Promise.resolve();
+    done.finally(() => glen.getDashboard().then((next) => render(next, true)));
+  };
+  const onBlur = () => finish(true);
+  const onKey = (event) => {
+    if (event.key === 'Enter') { event.preventDefault(); finish(true); }
+    if (event.key === 'Escape') { event.preventDefault(); finish(false); }
+  };
+  input.addEventListener('blur', onBlur);
+  input.addEventListener('keydown', onKey);
 }
 function renderSync(sync) {
   for (const input of document.querySelectorAll('input[name="where"]')) input.checked = input.value === sync.target;
@@ -82,14 +123,19 @@ function renderSync(sync) {
   pathLine.textContent = sync.dataPath ? `Saved in ${sync.dataPath}` : '';
 }
 let dayStamp = '';
-function render(view) {
-  const stamp = JSON.stringify({ heading: view.heading, totalLabel: view.totalLabel, week: view.week, tags: view.tags, dayShare: view.dayShare, weekShare: view.weekShare });
-  if (stamp !== dayStamp) { dayStamp = stamp; renderDay(view); }
+function render(view, force) {
+  const stamp = JSON.stringify({
+    heading: view.heading, totalLabel: view.totalLabel, week: view.week,
+    dayShare: view.dayShare, weekShare: view.weekShare, timeline: view.timeline,
+    dayTargetMs: view.dayTargetMs, meetingsError: view.meetingsError,
+  });
+  if (force || stamp !== dayStamp) { dayStamp = stamp; renderDay(view); }
   renderSync(view.sync);
 }
 document.getElementById('earlier').addEventListener('click', () => glen.shiftDay(-1));
 document.getElementById('later').addEventListener('click', () => glen.shiftDay(1));
 week.addEventListener('click', (event) => {
+  if (event.target.closest('#day-target')) { openTargetEditor(null); return; }
   const button = event.target.closest('[data-day]');
   if (button) glen.setDay(button.dataset.day);
 });

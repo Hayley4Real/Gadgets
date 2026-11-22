@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { clampTarget, nudgeTarget } = require('./time');
+const { clampTarget, clampDayTarget, nudgeTarget } = require('./time');
 
 const HUES = ['sage', 'wheat', 'clay', 'slate', 'dusk', 'sand'];
 const MAX_TAG = 40;
@@ -39,6 +39,7 @@ function initialState() {
       mode: 'up',
       showSeconds: true,
       targetMs: 25 * 60 * 1000,
+      dayTargetMs: 6 * 60 * 60 * 1000,
       activeTagId: null,
       syncTarget: 'off',
       google: { clientId: '', clientSecret: '', calendarId: 'primary', tokens: null },
@@ -176,6 +177,7 @@ function normalize(raw) {
       mode: incoming.mode === 'down' ? 'down' : 'up',
       showSeconds: incoming.showSeconds !== false,
       targetMs: clampTarget(incoming.targetMs == null ? base.settings.targetMs : incoming.targetMs),
+      dayTargetMs: incoming.dayTargetMs == null ? base.settings.dayTargetMs : clampDayTarget(incoming.dayTargetMs),
       activeTagId: tagIds.has(incoming.activeTagId) ? incoming.activeTagId : null,
       syncTarget,
       google: {
@@ -319,6 +321,12 @@ function setShowSeconds(state, show) {
   return { ...state, settings: { ...state.settings, showSeconds: value } };
 }
 
+function setDayTarget(state, ms) {
+  const dayTargetMs = clampDayTarget(ms);
+  if (state.settings.dayTargetMs === dayTargetMs) return state;
+  return { ...state, settings: { ...state.settings, dayTargetMs } };
+}
+
 function setTarget(state, ms) {
   const open = openSession(state);
   if (open && open.mode === 'down') throw new GlenError('The countdown is already going.');
@@ -434,6 +442,7 @@ module.exports = {
   tick,
   setMode,
   setShowSeconds,
+  setDayTarget,
   setTarget,
   nudge,
   commitTag,
