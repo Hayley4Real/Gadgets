@@ -27,6 +27,8 @@ Type a tag and press Return. **Start** begins the block. **Pause** holds it. **E
 
 **Up** is a stopwatch. **Down** is the flap clock. Click the clock, or one flap, and type the digits. **15**, **25**, and **45** set minutes. **Seconds** shows or hides the seconds flaps.
 
+A count-up leaves out sleep, a closed lid, and the lock screen on its own. If the Mac stays awake and you do not touch the mouse or the keyboard for 5 minutes, Glen marks that stretch from the moment you stopped. When you come back it asks whether to keep it. The stretch stays unless you drop it. A countdown is left alone.
+
 The day view shows the week as columns, how the day and the week split across tags, and the day’s blocks underneath.
 
 ## Where the history lives

@@ -277,6 +277,28 @@ function resume(state, now) {
   });
 }
 
+function dropStretch(state, from, until) {
+  const session = openSession(state);
+  if (!session || session.status !== 'running' || session.mode !== 'up') return state;
+  if (typeof from !== 'number' || typeof until !== 'number' || !(until > from)) return state;
+  const segments = [];
+  let changed = false;
+  for (const segment of session.segments) {
+    const end = segment.end == null ? Infinity : segment.end;
+    if (end <= from || segment.start >= until) {
+      segments.push(segment);
+      continue;
+    }
+    changed = true;
+    if (segment.start < from) segments.push({ ...segment, end: from });
+    if (end > until) {
+      segments.push(segment.end == null ? { id: id(), start: until, end: null } : { id: id(), start: until, end: segment.end });
+    }
+  }
+  if (!changed || !segments.some((segment) => segment.end == null)) return state;
+  return replaceSession(state, { ...session, segments });
+}
+
 function tick(state, now) {
   const session = openSession(state);
   if (!session || session.status !== 'running' || session.mode !== 'down') return state;
@@ -408,6 +430,7 @@ module.exports = {
   start,
   pause,
   resume,
+  dropStretch,
   tick,
   setMode,
   setShowSeconds,

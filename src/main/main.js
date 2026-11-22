@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, dialog, Menu, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, Menu, screen, powerMonitor } = require('electron');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -13,6 +13,7 @@ const google = require('../lib/google');
 const windows = require('../lib/windows');
 const { liftTimer } = require('./lift');
 const { connectGoogle } = require('./google-connect');
+const afk = require('../lib/afk');
 
 const smoke = process.argv.includes('--glen-smoke');
 if (smoke) {
@@ -42,6 +43,8 @@ let tickTimer = null;
 let followTimer = null;
 let syncTimer = null;
 let connecting = null;
+let away = afk.fresh();
+let idleWatch = null;
 
 function dataFile() { return path.join(app.getPath('userData'), 'glen-data.json'); }
 function clip(message) {
@@ -204,6 +207,59 @@ function createDashboard() {
   win.on('move', () => saveBounds());
   win.on('closed', () => { dashWin = null; });
   return win.loadFile(path.join(__dirname, '../renderer/dashboard.html'));
+}
+function handleAfk(result) {
+  away = result.track;
+  if (result.drop) {
+    const next = afk.applyDrop(state, result.drop);
+    if (next !== state) commit(next);
+  }
+  askIdle();
+}
+function askIdle() {
+  if (!away.pending || away.asking || away.suspend || away.lock) return;
+  const pending = away.pending;
+  const session = model.openSession(state);
+  if (!session || session.id !== pending.sessionId || session.status !== 'running' || session.mode !== 'up') {
+    away = { ...away, pending: null };
+    return;
+  }
+  const parent = timerWin && !timerWin.isDestroyed() ? timerWin : null;
+  const options = {
+    type: 'question',
+    buttons: ['Keep', 'Drop'],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+    title: 'Glen',
+    message: `You stopped for ${time.formatBlock(pending.until - pending.from)}.`,
+    detail: 'Keep that stretch in this block, or drop it.',
+  };
+  away = { ...away, asking: true };
+  const shown = parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options);
+  shown.then((result) => {
+    away = { ...away, asking: false };
+    if (away.pending && away.pending.sessionId === pending.sessionId && away.pending.from === pending.from) {
+      away = { ...away, pending: null };
+    }
+    if (result.response !== 1) return;
+    const next = afk.applyDrop(state, pending);
+    if (next !== state) commit(next);
+  }).catch(() => {
+    away = { ...away, asking: false };
+  });
+}
+function installAfk() {
+  const events = { suspend: 'suspend', resume: 'resume', 'lock-screen': 'lock', 'unlock-screen': 'unlock' };
+  for (const [name, event] of Object.entries(events)) {
+    powerMonitor.on(name, () => handleAfk(afk.onPower(away, event, Date.now(), state)));
+  }
+  idleWatch = setInterval(() => {
+    let idleMs = 0;
+    try { idleMs = powerMonitor.getSystemIdleTime() * 1000; }
+    catch { return; }
+    handleAfk(afk.onIdle(away, Date.now(), idleMs, state));
+  }, 2000);
 }
 function installMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
@@ -396,12 +452,13 @@ if (gotLock) {
     live.dataPath = dataFile();
     installIpc();
     installMenu();
+    installAfk();
     if (process.platform === 'darwin' && app.dock) app.dock.setIcon(path.join(__dirname, '../../assets/icon.png'));
     ensureTick();
     if (canSync(state)) { dirty.add(time.dayKey(Date.now())); scheduleSync(2000); }
     await createTimer();
     if (smoke) await runSmoke();
   });
-  app.on('before-quit', () => saveBounds());
+  app.on('before-quit', () => { clearInterval(idleWatch); saveBounds(); });
   app.on('window-all-closed', () => app.quit());
 }
