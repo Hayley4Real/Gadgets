@@ -30,6 +30,24 @@ test('a block can be retagged, moved, and deleted', () => {
   assert.equal(state.sessions.length, 0);
 });
 
+test('a named gap can be retagged, moved, and deleted', () => {
+  const now = at(10, 30);
+  let state = model.fillGap(model.initialState(), at(9, 0), at(10, 0), '吃饭', now);
+  const segmentId = state.sessions[0].segments[0].id;
+  assert.equal(state.sessions[0].status, 'done');
+  assert.equal(model.openSession(state), null);
+  state = model.retagBlock(state, segmentId, '不知道');
+  assert.equal(state.tags.find((tag) => tag.id === state.sessions[0].tagId).name, '不知道');
+  state = model.moveBlock(state, segmentId, { start: at(9, 15), end: at(10, 0) }, now);
+  assert.equal(state.sessions[0].segments[0].start, at(9, 15));
+  state = model.deleteBlock(state, segmentId, now);
+  assert.equal(state.sessions.length, 0);
+});
+
+test('an empty name does not fill a gap', () => {
+  assert.throws(() => model.fillGap(model.initialState(), at(9, 0), at(10, 0), '   ', at(10, 0)), /Name a tag/);
+});
+
 test('an end before the start is refused', () => {
   assert.throws(() => model.moveBlock(finished(), 'seg', { start: at(11, 0), end: at(10, 0) }, at(18, 0)), /after the start/);
 });

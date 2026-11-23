@@ -4,7 +4,7 @@
 :root {
   --paper: #f4f1ea; --ink: #1a1f1c; --muted: #6e756f; --line: rgba(26, 31, 28, 0.14);
   --sage: #7d9876; --wheat: #c4a36a; --clay: #c48868; --slate: #7d96a0; --dusk: #a892b6; --sand: #c9b48a;
-  font-family: "Instrument Sans", "Avenir Next", sans-serif;
+  font-family: "Instrument Sans", "Avenir Next", "WenQuanYi Micro Hei", "Droid Sans Fallback", sans-serif;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; background: var(--paper); color: var(--ink); }
@@ -13,8 +13,8 @@ body.mac .shell { padding-top: 52px; }
 .mark, .kicker, .week .wd { margin: 0; font-size: 11px; font-weight: 500; letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); }
 .mark { margin-bottom: 28px; }
 .nav { display: flex; align-items: baseline; gap: 22px; }
-h1 { margin: 0; font-family: "Instrument Serif", Palatino, serif; font-weight: 400; font-size: 64px; letter-spacing: -0.035em; line-height: 0.95; }
-.total { margin: 18px 0 0; font-family: "Instrument Serif", Palatino, serif; font-size: 36px; }
+h1 { margin: 0; font-family: "Instrument Serif", Palatino, "WenQuanYi Micro Hei", "Droid Sans Fallback", serif; font-weight: 400; font-size: 64px; letter-spacing: -0.035em; line-height: 0.95; }
+.total { margin: 18px 0 0; font-family: "Instrument Serif", Palatino, "WenQuanYi Micro Hei", "Droid Sans Fallback", serif; font-size: 36px; }
 button, input { font: inherit; color: inherit; }
 .nav button, .quiet, .row button { border: 0; background: transparent; padding: 0; color: var(--muted); cursor: pointer; }
 .nav button:hover, .quiet:hover, .row button:hover, .choices label:hover { color: var(--ink); }
@@ -35,6 +35,10 @@ button:focus-visible, input:focus-visible { outline: 1px solid rgba(26, 31, 28, 
 .week .target input { width: 8ch; text-align: right; letter-spacing: 0.04em; text-transform: none; color: var(--ink); border-bottom: 1px solid var(--line); cursor: text; }
 .timeline { margin: 8px 0 12px; }
 .timeline-head { display: flex; justify-content: space-between; align-items: baseline; }
+.timeline-keys { display: flex; align-items: center; gap: 18px; }
+.awake { border: 0; background: transparent; padding: 0; color: var(--muted); font: inherit; font-size: 12px; letter-spacing: 0.08em; cursor: pointer; }
+input.awake { width: 9ch; text-align: right; letter-spacing: 0.04em; color: var(--ink); border-bottom: 1px solid var(--line); cursor: text; }
+.awake:hover { color: var(--ink); }
 .cal-key { margin: 0; color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 8px; }
 .cal-key i { width: 22px; height: 8px; border: 1px dashed rgba(26, 31, 28, 0.45); background: rgba(26, 31, 28, 0.03); }
 .ruler { position: relative; height: 18px; margin: 14px 0 48px; }
@@ -42,13 +46,21 @@ button:focus-visible, input:focus-visible { outline: 1px solid rgba(26, 31, 28, 
 .timeline-wrap { position: relative; }
 .lane { position: relative; height: 28px; margin-bottom: 12px; }
 .lane .gridline { position: absolute; top: -8px; bottom: 0; width: 1px; background: rgba(26, 31, 28, 0.08); }
-.bar, .meet { position: absolute; top: 0; height: 28px; }
-button.bar { border: 0; padding: 0; cursor: pointer; color: inherit; }
-.bar .cap { position: absolute; left: 0; bottom: calc(100% + 7px); white-space: nowrap; line-height: 1.15; }
-.bar .cap .name { display: block; font-family: "Instrument Serif", Palatino, serif; font-size: 16px; color: var(--ink); }
-.bar .cap .when { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.bar.end .cap { left: auto; right: 0; text-align: right; }
+.bar, .meet, .gap { position: absolute; top: 0; height: 28px; }
+button.bar, button.gap { padding: 0; cursor: pointer; color: inherit; }
+button.bar { border: 0; }
+button.gap {
+  border: 1px dashed rgba(138, 75, 50, 0.72);
+  background-color: rgba(138, 75, 50, 0.05);
+  background-image: repeating-linear-gradient(-45deg, rgba(138, 75, 50, 0) 0 5px, rgba(138, 75, 50, 0.18) 5px 6px);
+}
+.bar .cap, .gap .cap { position: absolute; left: 0; bottom: calc(100% + 7px); white-space: nowrap; line-height: 1.15; }
+.bar .cap .name, .gap .cap .name { display: block; font-family: "Instrument Serif", Palatino, "WenQuanYi Micro Hei", "Droid Sans Fallback", serif; font-size: 16px; color: var(--ink); }
+.gap .cap .name { color: #8a4b32; }
+.bar .cap .when, .gap .cap .when { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bar.end .cap, .gap.end .cap { left: auto; right: 0; text-align: right; }
 .bar.picked { outline: 1px solid var(--ink); outline-offset: 3px; }
+.gap.picked { outline: 1px solid #8a4b32; outline-offset: 3px; }
 .meet {
   border: 1px dashed rgba(26, 31, 28, 0.4); background: rgba(26, 31, 28, 0.035);
   display: flex; align-items: center; justify-content: center; padding: 1px 4px; overflow: hidden; text-align: center;
@@ -63,14 +75,17 @@ button.bar { border: 0; padding: 0; cursor: pointer; color: inherit; }
   background: var(--paper); border: 1px solid rgba(26, 31, 28, 0.18);
   box-shadow: 0 16px 40px rgba(26, 31, 28, 0.08); padding: 18px 20px 16px;
 }
-.block-card h2 { margin: 0 0 14px; font-family: "Instrument Serif", Palatino, serif; font-weight: 400; font-size: 28px; letter-spacing: -0.03em; }
+.block-card h2 { margin: 0 0 14px; font-family: "Instrument Serif", Palatino, "WenQuanYi Micro Hei", "Droid Sans Fallback", serif; font-weight: 400; font-size: 28px; letter-spacing: -0.03em; }
+.gap-when { margin: -6px 0 16px; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
+.gap-words { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 16px; }
+.gap-words button { border: 0; border-bottom: 1px solid var(--ink); background: transparent; padding: 0 0 2px; cursor: pointer; font: inherit; font-size: 16px; }
 .block-times { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 .block-card .field { min-width: 0; }
 .block-card .field input { width: 100%; min-width: 0; }
 .block-card .delete { border: 0; background: transparent; padding: 0; color: var(--muted); font: inherit; font-size: 14px; cursor: pointer; }
 .timeline-note { margin: 0; color: var(--muted); font-size: 13px; }
 .shares { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; margin: 0 0 48px; }
-.share-total { margin: 8px 0 0; font-family: "Instrument Serif", Palatino, serif; font-size: 28px; }
+.share-total { margin: 8px 0 0; font-family: "Instrument Serif", Palatino, "WenQuanYi Micro Hei", "Droid Sans Fallback", serif; font-size: 28px; }
 .stack { display: flex; height: 14px; margin: 16px 0 14px; background: rgba(26, 31, 28, 0.06); }
 .stack span { display: block; height: 100%; min-width: 0; }
 .share-list { list-style: none; margin: 0; padding: 0; }

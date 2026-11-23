@@ -13,6 +13,8 @@ contextBridge.exposeInMainWorld('glen', {
   setDayTarget: (text) => ipcRenderer.invoke('day-target:set', text),
   editBlock: (payload) => ipcRenderer.invoke('block:edit', payload),
   deleteBlock: (key) => ipcRenderer.invoke('block:delete', key),
+  fillGap: (payload) => ipcRenderer.invoke('gap:fill', payload),
+  setAwake: (day, time) => ipcRenderer.invoke('day:awake', { day, time }),
   nudge: (group, delta) => ipcRenderer.invoke('target:nudge', { group, delta }),
   toggleRun: () => ipcRenderer.invoke('run:toggle'),
   endRun: () => ipcRenderer.invoke('run:end'),

@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { clampTarget, clampDayTarget, nudgeTarget } = require('./time');
+const { clampTarget, clampDayTarget, nudgeTarget, dayKey, isDayKey } = require('./time');
 
 const HUES = ['sage', 'wheat', 'clay', 'slate', 'dusk', 'sand'];
 const MAX_TAG = 40;
@@ -33,6 +33,7 @@ function initialState() {
     version: 1,
     tags: [],
     sessions: [],
+    awake: {},
     syncRecords: {},
     grokDays: {},
     settings: {
@@ -171,6 +172,7 @@ function normalize(raw) {
     version: 1,
     tags,
     sessions: settled,
+    awake: cleanAwake(raw.awake),
     syncRecords,
     grokDays,
     settings: {
@@ -370,6 +372,57 @@ function retagBlock(state, segmentId, rawName) {
   return { ...state, tags, sessions, settings: { ...state.settings, activeTagId } };
 }
 
+function fillGap(state, start, end, rawName, now) {
+  const name = cleanName(rawName);
+  if (!name) throw new GlenError('Name a tag first.');
+  if (typeof start !== 'number' || typeof end !== 'number' || !(end > start)) {
+    throw new GlenError('End has to be after the start.');
+  }
+  if (end - start < 1000) throw new GlenError('That stretch is too short.');
+  if (start > now + 60000 || end > now + 60000) throw new GlenError('That time has not happened yet.');
+  let tags = state.tags;
+  let tag = tags.find((item) => item.name.toLowerCase() === name.toLowerCase());
+  if (!tag) {
+    tag = { id: id(), name, hue: hueFor(name) };
+    tags = [...tags, tag];
+  }
+  const session = {
+    id: id(),
+    tagId: tag.id,
+    mode: 'up',
+    status: 'done',
+    targetMs: null,
+    segments: [{ id: id(), start, end }],
+  };
+  return { ...state, tags, sessions: [...state.sessions, session] };
+}
+
+function setAwake(state, day, ms) {
+  if (!isDayKey(day)) throw new GlenError('Unknown day.');
+  const awake = { ...(state.awake || {}) };
+  if (ms == null) {
+    if (!(day in awake)) return state;
+    delete awake[day];
+    return { ...state, awake };
+  }
+  if (typeof ms !== 'number' || dayKey(ms) !== day) throw new GlenError('Use a time like 07:30.');
+  if (awake[day] === ms) return state;
+  awake[day] = ms;
+  return { ...state, awake };
+}
+
+function cleanAwake(raw) {
+  const awake = {};
+  if (!raw || typeof raw !== 'object') return awake;
+  for (const [day, value] of Object.entries(raw)) {
+    if (!isDayKey(day)) continue;
+    const ms = Number(value);
+    if (!Number.isFinite(ms) || dayKey(ms) !== day) continue;
+    awake[day] = ms;
+  }
+  return awake;
+}
+
 function moveBlock(state, segmentId, patch, now) {
   const found = locateSegment(state, segmentId);
   if (!found) throw new GlenError('That block is gone.');
@@ -527,6 +580,8 @@ module.exports = {
   deleteBlock,
   retagBlock,
   moveBlock,
+  fillGap,
+  setAwake,
   tick,
   setMode,
   setShowSeconds,

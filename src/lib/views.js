@@ -118,24 +118,45 @@ function place(start, end, window) {
   return { left, width: Math.max(0, right - left) };
 }
 
-function timelineFor(day, blocks, meetings, tags) {
+const MIN_GAP_MS = 60 * 1000;
+
+function mergeIntervals(intervals) {
+  const sorted = intervals
+    .filter((item) => item && item.end > item.start)
+    .map((item) => ({ start: item.start, end: item.end }))
+    .sort((a, b) => a.start - b.start || a.end - b.end);
+  const merged = [];
+  for (const item of sorted) {
+    const last = merged[merged.length - 1];
+    if (last && item.start <= last.end) last.end = Math.max(last.end, item.end);
+    else merged.push({ start: item.start, end: item.end });
+  }
+  return merged;
+}
+
+function timelineFor(day, blocks, meetings, tags, now, awakeAt) {
   const bounds = dayBounds(day);
+  const today = typeof now === 'number' && dayKey(now) === day;
+  const cap = today ? Math.min(Math.max(now, bounds.start), bounds.end) : null;
   const byId = new Map((tags || []).map((tag) => [tag.tagId, tag]));
   const bars = [];
+  const occupied = [];
   for (const block of blocks || []) {
     const slice = clipInterval(block.start, block.end, bounds);
     if (!slice) continue;
     const tag = byId.get(block.tagId);
+    const live = Boolean(block.open && block.end === slice.end);
     bars.push({
       key: block.key,
       name: tag ? tag.name : 'untagged',
       hue: tag ? tag.hue : 'slate',
-      label: block.open && block.end === slice.end ? `${formatHM(slice.start)}–now` : `${formatHM(slice.start)}–${formatHM(slice.end)}`,
+      label: live ? `${formatHM(slice.start)}–now` : `${formatHM(slice.start)}–${formatHM(slice.end)}`,
       startLabel: formatHM(slice.start),
-      endLabel: block.open && block.end === slice.end ? 'now' : formatHM(slice.end),
+      endLabel: live ? 'now' : formatHM(slice.end),
       start: slice.start,
       end: slice.end,
     });
+    occupied.push({ start: slice.start, end: slice.end });
   }
   const shown = [];
   for (const meeting of meetings || []) {
@@ -148,9 +169,34 @@ function timelineFor(day, blocks, meetings, tags) {
       start: slice.start,
       end: slice.end,
     });
+    occupied.push({ start: slice.start, end: slice.end });
   }
-  if (!bars.length && !shown.length) return null;
-  const points = [...bars, ...shown].flatMap((item) => [item.start, item.end]);
+  const merged = mergeIntervals(occupied);
+  let spanStart = merged.length ? merged[0].start : null;
+  let spanEnd = merged.length ? merged[merged.length - 1].end : null;
+  if (cap != null && spanStart != null && cap > spanStart) spanEnd = Math.max(spanEnd, cap);
+  const awake = typeof awakeAt === 'number' && awakeAt >= bounds.start && awakeAt < bounds.end ? awakeAt : null;
+  if (awake != null && (spanStart == null || awake < spanStart)) {
+    const endForAwake = spanStart == null ? cap : spanEnd;
+    if (endForAwake != null && awake < endForAwake) {
+      spanStart = awake;
+      if (spanEnd == null) spanEnd = endForAwake;
+    }
+  }
+  const gaps = [];
+  if (spanStart != null && spanEnd != null && spanEnd > spanStart) {
+    let cursor = spanStart;
+    for (const item of merged) {
+      if (item.end <= cursor) continue;
+      if (item.start >= spanEnd) break;
+      const start = Math.max(item.start, cursor);
+      if (start - cursor >= MIN_GAP_MS) gaps.push({ start: cursor, end: Math.min(start, spanEnd) });
+      cursor = Math.max(cursor, Math.min(item.end, spanEnd));
+    }
+    if (spanEnd - cursor >= MIN_GAP_MS) gaps.push({ start: cursor, end: spanEnd });
+  }
+  if (!bars.length && !shown.length && !gaps.length) return null;
+  const points = [...bars, ...shown, ...gaps].flatMap((item) => [item.start, item.end]);
   const earliest = new Date(Math.min(...points));
   earliest.setMinutes(0, 0, 0);
   const latest = new Date(Math.max(...points));
@@ -159,6 +205,7 @@ function timelineFor(day, blocks, meetings, tags) {
   let windowEnd = latest.getTime();
   if (windowEnd <= windowStart) windowEnd = windowStart + 60 * 60 * 1000;
   const window = { start: windowStart, end: windowEnd };
+  const liveEdge = cap != null && spanEnd === cap;
   return {
     hours: hourMarks(windowStart, windowEnd),
     bars: bars.map((bar) => ({
@@ -171,6 +218,20 @@ function timelineFor(day, blocks, meetings, tags) {
       ...place(bar.start, bar.end, window),
     })),
     meetings: shown.map((mark) => ({ title: mark.title, label: mark.label, ...place(mark.start, mark.end, window) })),
+    gaps: gaps.map((gap) => {
+      const open = liveEdge && gap.end === spanEnd;
+      return {
+        key: open ? `gap@${gap.start}@open` : `gap@${gap.start}@${gap.end}`,
+        name: '丢了',
+        label: `${formatHM(gap.start)}–${formatHM(gap.end)}`,
+        startLabel: formatHM(gap.start),
+        endLabel: formatHM(gap.end),
+        start: gap.start,
+        end: gap.end,
+        open,
+        ...place(gap.start, gap.end, window),
+      };
+    }),
   };
 }
 
@@ -191,6 +252,7 @@ function dashboardView(state, day, now, live = {}) {
   const dayTargetMs = state.settings.dayTargetMs ?? (6 * 60 * 60 * 1000);
   const scaleMs = Math.max(peakMs, dayTargetMs, 1);
   const meetingItems = live.meetingsDay === selected && Array.isArray(live.meetings) ? live.meetings : [];
+  const awakeAt = state.awake && Number.isFinite(state.awake[selected]) ? state.awake[selected] : null;
   return {
     sentAt: now,
     today,
@@ -209,7 +271,8 @@ function dashboardView(state, day, now, live = {}) {
     dayTargetMs,
     dayTargetLabel: formatDayTarget(dayTargetMs),
     scaleMs,
-    timeline: timelineFor(selected, detail.blocks, meetingItems, detail.tags),
+    awakeLabel: awakeAt == null ? '' : formatHM(awakeAt),
+    timeline: timelineFor(selected, detail.blocks, meetingItems, detail.tags, now, awakeAt),
     meetingsError: live.meetingsDay === selected ? (live.meetingsError || null) : null,
     week,
     sync: {

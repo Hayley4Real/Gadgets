@@ -34,6 +34,17 @@
           </div>
           <button type="button" id="block-delete" class="delete">Delete</button>
         </form>
+        <form id="gap-card" class="block-card" hidden>
+          <h2>丢了</h2>
+          <p id="gap-when" class="gap-when"></p>
+          <div class="gap-words" role="group" aria-label="Name this stretch">
+            <button type="button" data-word="手机">手机</button>
+            <button type="button" data-word="吃饭">吃饭</button>
+            <button type="button" data-word="不知道">不知道</button>
+          </div>
+          <label class="field">A few words <input id="gap-name" autocomplete="off" spellcheck="false" maxlength="40"></label>
+          <button type="button" id="gap-leave" class="delete">Leave it</button>
+        </form>
       </div>
     </main>
     <aside>

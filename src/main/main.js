@@ -399,6 +399,32 @@ function installIpc() {
     if (!segmentId) return { error: 'That block is gone.' };
     return apply((current) => model.deleteBlock(current, segmentId, Date.now()));
   });
+  ipcMain.handle('gap:fill', (_e, payload) => {
+    const input = payload && typeof payload === 'object' ? payload : {};
+    const day = String(input.day || '');
+    if (!time.isDayKey(day)) return { error: 'That stretch is gone.' };
+    const start = Number(input.start);
+    const end = input.end == null || input.end === 'now' ? Date.now() : Number(input.end);
+    if (!Number.isFinite(start) || !Number.isFinite(end)) return { error: 'That stretch is gone.' };
+    const bounds = dayBounds(day);
+    if (start < bounds.start || start >= bounds.end || end <= start || end > bounds.end) {
+      return { error: 'That stretch is gone.' };
+    }
+    const now = Date.now();
+    if (start > now + 60000 || end > now + 60000) return { error: 'That time has not happened yet.' };
+    return apply((current) => model.fillGap(current, start, end, input.name, now));
+  });
+  ipcMain.handle('day:awake', (_e, payload) => {
+    const input = payload && typeof payload === 'object' ? payload : {};
+    const day = String(input.day || '');
+    if (!time.isDayKey(day)) return { error: 'Unknown day.' };
+    const text = typeof input.time === 'string' ? input.time.trim() : '';
+    if (!text) return apply((current) => model.setAwake(current, day, null));
+    const ms = time.clockOnDay(day, text);
+    if (ms == null) return { error: 'Use a time like 07:30.' };
+    if (ms > Date.now() + 60000) return { error: 'That time has not happened yet.' };
+    return apply((current) => model.setAwake(current, day, ms));
+  });
   ipcMain.handle('day-target:set', (_e, text) => {
     const ms = time.parseDayTarget(text);
     if (ms == null) return { error: 'Use hours, such as 6h.' };

@@ -5,6 +5,7 @@ const time = require('../src/lib/time');
 const { shapeMeetings } = require('../src/lib/meetings');
 const { dashboardView } = require('../src/lib/views');
 const google = require('../src/lib/google');
+const afk = require('../src/lib/afk');
 
 function at(h, m) {
   return new Date(2026, 10, 19, h, m).getTime();
@@ -101,6 +102,121 @@ test('calendar meetings for that day sit on the timeline, and Glen blocks do not
   const quiet = dashboardView(stateWithBlocks(), '2026-11-19', at(18, 0), {});
   assert.equal(quiet.timeline.meetings.length, 0);
   assert.equal(quiet.timeline.bars.length, 2);
+});
+
+function morning() {
+  const day = '2026-11-23';
+  const wake = new Date(2026, 10, 23, 7, 30).getTime();
+  const start = new Date(2026, 10, 23, 7, 45).getTime();
+  const end = new Date(2026, 10, 23, 9, 0).getTime();
+  const now = new Date(2026, 10, 23, 10, 0).getTime();
+  const state = model.normalize({
+    tags: [{ id: 'jobs', name: '投简历', hue: 'sage' }],
+    sessions: [{
+      id: 's', tagId: 'jobs', mode: 'up', status: 'done',
+      segments: [{ id: 'a', start, end }],
+    }],
+    awake: { [day]: wake },
+  });
+  return { day, wake, start, end, now, state };
+}
+
+test('a morning keeps the tagged block and shows the unnamed stretches', () => {
+  const { day, now, state } = morning();
+  const view = dashboardView(state, day, now, {});
+  assert.equal(view.awakeLabel, '07:30');
+  assert.equal(view.totalLabel, '1h 15m');
+  assert.deepEqual(view.dayShare.tags.map((tag) => tag.name), ['投简历']);
+  assert.equal(view.timeline.bars[0].label, '07:45–09:00');
+  assert.deepEqual(view.timeline.gaps.map((gap) => gap.label), ['07:30–07:45', '09:00–10:00']);
+  assert.equal(view.timeline.gaps[0].name, '丢了');
+  assert.equal(view.timeline.gaps[1].open, true);
+  assert.equal(view.timeline.hours[0].label, '7');
+  assert.equal(view.timeline.hours.at(-1).label, '10');
+  assert.ok(view.timeline.gaps.every((gap) => gap.startLabel !== '07:00'));
+});
+
+test('naming a gap keeps the subject time and adds the new tag', () => {
+  const { day, now, state } = morning();
+  const gap = dashboardView(state, day, now, {}).timeline.gaps[1];
+  const named = model.fillGap(state, gap.start, gap.end, '吃饭', now);
+  const view = dashboardView(named, day, now, {});
+  assert.deepEqual(view.timeline.gaps.map((item) => item.label), ['07:30–07:45']);
+  assert.deepEqual(view.timeline.bars.map((bar) => bar.name), ['投简历', '吃饭']);
+  assert.equal(view.totalLabel, '2h 15m');
+  assert.equal(view.timeline.meetings.length, 0);
+});
+
+test('a calendar meeting keeps its stretch, and a past day does not run up to now', () => {
+  const view = dashboardView(stateWithBlocks(), '2026-11-19', at(12, 0), {
+    meetingsDay: '2026-11-19',
+    meetings: [{ id: 'meet-1', title: 'Product review', start: at(10, 5), end: at(10, 40) }],
+  });
+  assert.equal(view.timeline.meetings.length, 1);
+  assert.deepEqual(view.timeline.gaps.map((gap) => gap.label), ['11:55–12:00']);
+  const later = dashboardView(stateWithBlocks(), '2026-11-19', at(12, 0) + (2 * 24 * 60 * 60 * 1000), {});
+  assert.deepEqual(later.timeline.gaps.map((gap) => gap.label), ['10:05–10:40']);
+});
+
+test('a running timer occupies its stretch, and a countdown is left whole', () => {
+  let state = model.commitTag(model.initialState(), '投简历', at(7, 45));
+  state = model.start(state, at(7, 45));
+  const running = dashboardView(state, '2026-11-19', at(10, 0), {});
+  assert.equal(running.timeline.gaps.length, 0);
+  assert.equal(running.timeline.bars[0].endLabel, 'now');
+
+  let down = model.setMode(model.commitTag(model.initialState(), '刷题', at(8, 0)), 'down');
+  down = model.setTarget(down, 2 * 60 * 60 * 1000);
+  down = model.start(down, at(8, 0));
+  const countdown = dashboardView(down, '2026-11-19', at(9, 0), {});
+  assert.equal(countdown.timeline.gaps.length, 0);
+  const dropped = afk.applyDrop(down, {
+    from: at(8, 20),
+    until: at(8, 40),
+    sessionId: model.openSession(down).id,
+  });
+  assert.equal(dropped, down);
+});
+
+test('dropping idle time on a count-up leaves that stretch as a gap', () => {
+  let state = model.commitTag(model.initialState(), '投简历', at(8, 0));
+  state = model.start(state, at(8, 0));
+  const sessionId = model.openSession(state).id;
+  state = afk.applyDrop(state, { from: at(8, 20), until: at(8, 40), sessionId });
+  const view = dashboardView(state, '2026-11-19', at(9, 0), {});
+  assert.deepEqual(view.timeline.gaps.map((gap) => gap.label), ['08:20–08:40']);
+  assert.equal(view.timeline.bars.length, 2);
+  assert.ok(view.timeline.bars.every((bar) => bar.name === '投简历'));
+});
+
+test('a seam shorter than a minute is not a gap', () => {
+  const state = model.normalize({
+    tags: [{ id: 'jobs', name: '投简历', hue: 'sage' }],
+    sessions: [
+      {
+        id: 's1', tagId: 'jobs', mode: 'up', status: 'done',
+        segments: [{ id: 'a', start: at(8, 0), end: at(9, 0) }],
+      },
+      {
+        id: 's2', tagId: 'jobs', mode: 'up', status: 'done',
+        segments: [{ id: 'b', start: at(9, 0) + 30000, end: at(10, 0) }],
+      },
+    ],
+  });
+  const view = dashboardView(state, '2026-11-19', at(10, 0), {});
+  assert.equal(view.timeline.gaps.length, 0);
+});
+
+test('awake is a time she sets, and a junk value is dropped', () => {
+  const wake = new Date(2026, 10, 23, 7, 30).getTime();
+  const next = model.setAwake(model.initialState(), '2026-11-23', wake);
+  const kept = model.normalize(JSON.parse(JSON.stringify(next)));
+  assert.equal(kept.awake['2026-11-23'], wake);
+  const cleared = model.setAwake(kept, '2026-11-23', null);
+  assert.equal(cleared.awake['2026-11-23'], undefined);
+  const dirty = model.normalize({ awake: { nope: wake, '2026-11-24': wake, '2026-11-23': wake } });
+  assert.deepEqual(dirty.awake, { '2026-11-23': wake });
+  assert.throws(() => model.setAwake(model.initialState(), '2026-11-23', at(7, 30)), /07:30/);
 });
 
 test('listing events asks Google for that local day only', async () => {

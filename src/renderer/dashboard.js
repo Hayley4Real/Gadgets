@@ -52,11 +52,16 @@ function renderWeek(view) {
   if (draft != null) openTargetEditor(draft);
 }
 function renderTimeline(view) {
+  const awakeInput = document.getElementById('awake-input');
+  const awakeDraft = awakeInput && document.activeElement === awakeInput ? awakeInput.value : null;
+  if (awakeInput && awakeInput._onBlur) awakeInput.removeEventListener('blur', awakeInput._onBlur);
   const line = view.timeline;
-  if (!line || (!line.bars.length && !line.meetings.length)) {
+  const gaps = line && line.gaps ? line.gaps : [];
+  if (!line || (!line.bars.length && !line.meetings.length && !gaps.length)) {
     timeline.hidden = true;
     timeline.replaceChildren();
     if (editingKey) placeBlockCard(null);
+    if (gapKey) placeGapCard(null);
     return;
   }
   timeline.hidden = false;
@@ -65,12 +70,23 @@ function renderTimeline(view) {
     return `<span style="${edge}">${esc(hour.label)}</span>`;
   }).join('');
   const lines = line.hours.map((hour) => `<s class="gridline" style="left:${hour.left}%"></s>`).join('');
+  const gapHtml = gaps.map((gap) => {
+    const end = gap.left + gap.width > 88 ? ' end' : '';
+    const picked = gap.key === gapKey ? ' picked' : '';
+    const cap = gap.width < 14
+      ? ''
+      : `<span class="cap"><span class="name">${esc(gap.name)}</span><span class="when">${esc(gap.label)}</span></span>`;
+    return `<button type="button" class="gap${end}${picked}" data-kind="gap" data-key="${esc(gap.key)}" style="left:${gap.left}%;width:${Math.max(gap.width, 0.8)}%" aria-label="${esc(gap.name)} ${esc(gap.label)}">${cap}</button>`;
+  }).join('');
   const bars = line.bars.map((bar) => `<button type="button" class="bar ${esc(bar.hue)}${bar.left + bar.width > 88 ? ' end' : ''}${bar.key === editingKey ? ' picked' : ''}" data-key="${esc(bar.key)}" style="left:${bar.left}%;width:${bar.width}%" aria-label="${esc(bar.name)} ${esc(bar.label)}"><span class="cap"><span class="name">${esc(bar.name)}</span><span class="when">${esc(bar.label)}</span></span></button>`).join('');
   const meetings = line.meetings.map((meeting) => `<div class="meet" style="left:${meeting.left}%;width:${Math.max(meeting.width, 0.6)}%"><span>${esc(meeting.title)}</span></div>`).join('');
   const key = line.meetings.length ? '<p class="cal-key"><i></i> on the calendar</p>' : '';
+  const awakeLabel = view.awakeLabel ? `awake ${view.awakeLabel}` : 'awake';
   const note = view.meetingsError ? `<p class="timeline-note">${esc(view.meetingsError)}</p>` : '';
-  timeline.innerHTML = `<div class="timeline-head"><p class="kicker">Hours</p>${key}</div><div class="ruler">${hours}</div><div class="lane">${lines}${bars}${meetings}</div>${note}`;
+  timeline.innerHTML = `<div class="timeline-head"><p class="kicker">Hours</p><div class="timeline-keys"><button type="button" class="awake" data-awake>${esc(awakeLabel)}</button>${key}</div></div><div class="ruler">${hours}</div><div class="lane">${lines}${gapHtml}${bars}${meetings}</div>${note}`;
+  if (awakeDraft != null) openAwakeEditor(awakeDraft);
   if (editingKey) placeBlockCard(line.bars.find((bar) => bar.key === editingKey));
+  if (gapKey) placeGapCard(gaps.find((gap) => gap.key === gapKey));
 }
 function renderDay(view) {
   heading.textContent = view.heading;
@@ -109,6 +125,8 @@ function openTargetEditor(draft) {
   input.addEventListener('keydown', onKey);
 }
 let editingKey = '';
+let gapKey = '';
+let filling = false;
 let latest = null;
 function placeBlockCard(bar) {
   const card = document.getElementById('block-card');
@@ -128,9 +146,54 @@ function placeBlockCard(bar) {
   if (document.activeElement !== end) end.value = bar.endLabel;
   if (document.activeElement !== tag) headingEl.textContent = bar.name;
 }
+function openAwakeEditor(draft) {
+  const button = timeline.querySelector('[data-awake]');
+  if (!button) return;
+  const input = document.createElement('input');
+  input.id = 'awake-input';
+  input.className = 'awake';
+  const shown = button.textContent.replace(/^awake\s*/i, '');
+  input.value = draft == null ? shown : draft;
+  input.setAttribute('aria-label', 'Awake');
+  input.placeholder = '07:30';
+  input.spellcheck = false;
+  input.autocomplete = 'off';
+  button.replaceWith(input);
+  input.focus();
+  if (draft == null) input.select();
+  const finish = (save) => {
+    input.removeEventListener('blur', onBlur);
+    input.removeEventListener('keydown', onKey);
+    if (input.isConnected) input.remove();
+    const done = save && latest ? glen.setAwake(latest.day, input.value.trim()) : Promise.resolve();
+    done.finally(() => glen.getDashboard().then((next) => render(next, true)));
+  };
+  const onBlur = () => finish(true);
+  const onKey = (event) => {
+    if (event.key === 'Enter') { event.preventDefault(); finish(true); }
+    if (event.key === 'Escape') { event.preventDefault(); finish(false); }
+  };
+  input._onBlur = onBlur;
+  input.addEventListener('blur', onBlur);
+  input.addEventListener('keydown', onKey);
+}
+function placeGapCard(gap) {
+  const card = document.getElementById('gap-card');
+  if (!card) return;
+  if (!gap) { gapKey = ''; card.hidden = true; return; }
+  const width = timeline.clientWidth || 280;
+  const left = Math.max(0, Math.min(Math.max(0, width - 280), (gap.left / 100) * width));
+  card.hidden = false;
+  card.style.left = `${left}px`;
+  card.style.top = `${Math.max(0, timeline.offsetHeight - 8)}px`;
+  const when = document.getElementById('gap-when');
+  if (when.textContent !== gap.label) when.textContent = gap.label;
+}
 function openBlock(key) {
   const bar = latest && latest.timeline && latest.timeline.bars.find((item) => item.key === key);
   if (!bar) return;
+  gapKey = '';
+  placeGapCard(null);
   editingKey = key;
   document.getElementById('block-tag').value = bar.name;
   document.getElementById('block-start').value = bar.startLabel;
@@ -138,6 +201,37 @@ function openBlock(key) {
   document.getElementById('block-heading').textContent = bar.name;
   placeBlockCard(bar);
   timeline.querySelectorAll('.bar').forEach((el) => el.classList.toggle('picked', el.dataset.key === key));
+  timeline.querySelectorAll('.gap').forEach((el) => el.classList.remove('picked'));
+}
+function openGap(key) {
+  const gap = latest && latest.timeline && (latest.timeline.gaps || []).find((item) => item.key === key);
+  if (!gap) return;
+  editingKey = '';
+  placeBlockCard(null);
+  gapKey = key;
+  const name = document.getElementById('gap-name');
+  if (document.activeElement !== name) name.value = '';
+  placeGapCard(gap);
+  timeline.querySelectorAll('.gap').forEach((el) => el.classList.toggle('picked', el.dataset.key === key));
+  timeline.querySelectorAll('.bar').forEach((el) => el.classList.remove('picked'));
+}
+function fillNamed(raw) {
+  if (filling || !gapKey || !latest || !latest.timeline) return;
+  const gap = (latest.timeline.gaps || []).find((item) => item.key === gapKey);
+  const name = String(raw || '').trim();
+  if (!gap || !name) return;
+  filling = true;
+  glen.fillGap({
+    day: latest.day,
+    start: gap.start,
+    end: gap.open ? 'now' : gap.end,
+    name,
+  }).then((result) => {
+    filling = false;
+    if (result && result.error) return;
+    gapKey = '';
+    placeGapCard(null);
+  }).catch(() => { filling = false; });
 }
 function saveBlock() {
   if (!editingKey || !latest || !latest.timeline) return;
@@ -172,7 +266,7 @@ function render(view, force) {
   const stamp = JSON.stringify({
     heading: view.heading, totalLabel: view.totalLabel, week: view.week,
     dayShare: view.dayShare, weekShare: view.weekShare, timeline: view.timeline,
-    dayTargetMs: view.dayTargetMs, meetingsError: view.meetingsError,
+    dayTargetMs: view.dayTargetMs, meetingsError: view.meetingsError, awakeLabel: view.awakeLabel,
   });
   if (force || stamp !== dayStamp) { dayStamp = stamp; renderDay(view); }
   renderSync(view.sync);
@@ -180,8 +274,23 @@ function render(view, force) {
 document.getElementById('earlier').addEventListener('click', () => glen.shiftDay(-1));
 document.getElementById('later').addEventListener('click', () => glen.shiftDay(1));
 timeline.addEventListener('click', (event) => {
-  const bar = event.target.closest('[data-key]');
-  if (bar) openBlock(bar.dataset.key);
+  if (event.target.closest('[data-awake]')) { openAwakeEditor(null); return; }
+  const hit = event.target.closest('[data-key]');
+  if (!hit) return;
+  if (hit.dataset.kind === 'gap') openGap(hit.dataset.key);
+  else openBlock(hit.dataset.key);
+});
+document.getElementById('gap-card').addEventListener('click', (event) => {
+  const word = event.target.closest('[data-word]');
+  if (word) fillNamed(word.dataset.word);
+});
+document.getElementById('gap-name').addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') { event.preventDefault(); fillNamed(event.target.value); }
+});
+document.getElementById('gap-leave').addEventListener('click', () => {
+  gapKey = '';
+  placeGapCard(null);
+  timeline.querySelectorAll('.gap').forEach((el) => el.classList.remove('picked'));
 });
 document.getElementById('block-tag').addEventListener('change', saveBlock);
 document.getElementById('block-start').addEventListener('change', saveBlock);
