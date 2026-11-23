@@ -37,53 +37,17 @@
         <form id="gap-card" class="block-card" hidden>
           <h2>丢了</h2>
           <p id="gap-when" class="gap-when"></p>
-          <div class="gap-words" role="group" aria-label="Name this stretch">
+          <p class="gap-prompt">选一个</p>
+          <div class="gap-words" role="group" aria-label="选一个">
             <button type="button" data-word="手机">手机</button>
             <button type="button" data-word="吃饭">吃饭</button>
             <button type="button" data-word="不知道">不知道</button>
           </div>
-          <label class="field">A few words <input id="gap-name" autocomplete="off" spellcheck="false" maxlength="40"></label>
-          <button type="button" id="gap-leave" class="delete">Leave it</button>
+          <label class="gap-write">或者写几个字 <input id="gap-name" autocomplete="off" spellcheck="false" maxlength="40"></label>
+          <button type="button" id="gap-leave" class="delete">留作丢了</button>
         </form>
       </div>
     </main>
-    <aside>
-      <p class="kicker">Sync</p>
-      <p class="lede">The day stays on this Mac unless you send it somewhere.</p>
-      <div class="choices" role="radiogroup" aria-label="Where the day goes">
-        <label><input type="radio" name="where" value="off"> On this Mac</label>
-        <label><input type="radio" name="where" value="google"> Google Calendar</label>
-        <label><input type="radio" name="where" value="grok"> Grok</label>
-      </div>
-      <p id="status" class="status" aria-live="polite"></p>
-      <form id="google-fields" hidden>
-        <p class="help">A Desktop OAuth client you create in Google Cloud. Glen does not include a client id.</p>
-        <label class="field">Client ID <input id="client-id" autocomplete="off" spellcheck="false"></label>
-        <label class="field">Client secret <input id="client-secret" type="password" autocomplete="off" spellcheck="false"></label>
-        <label class="field">Calendar <input id="calendar-id" autocomplete="off" spellcheck="false" placeholder="primary"></label>
-        <div class="row">
-          <button type="button" id="google-save">Save</button>
-          <button type="button" id="google-import">Import JSON</button>
-          <button type="button" id="google-connect">Connect</button>
-          <button type="button" id="google-disconnect">Disconnect</button>
-          <button type="button" id="google-forget">Forget</button>
-        </div>
-      </form>
-      <form id="grok-fields" hidden>
-        <p class="help">Your own key from console.x.ai. Glen uploads one markdown file per day and replaces that day’s file.</p>
-        <label class="field">API key <input id="api-key" type="password" autocomplete="off" spellcheck="false"></label>
-        <label class="field">Management key <input id="management-key" type="password" autocomplete="off" spellcheck="false"></label>
-        <label class="field">Collection <input id="collection-id" autocomplete="off" spellcheck="false"></label>
-        <div class="row">
-          <button type="button" id="grok-save">Save</button>
-          <button type="button" id="grok-check">Check</button>
-          <button type="button" id="grok-create">Create collection</button>
-          <button type="button" id="grok-forget">Forget</button>
-        </div>
-      </form>
-      <button type="button" id="sync-now" class="quiet">Sync now</button>
-      <p id="path" class="path"></p>
-    </aside>
   </div>
   <script src="dashboard.js"></script>
 </body>
