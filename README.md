@@ -38,8 +38,7 @@ The day view shows the week as columns, with a mark labeled as the day’s targe
 ```
 
 ## Sync
-
-The day stays on this Mac. The day view does not send it anywhere.
+Working on it
 
 ## Tests
 
