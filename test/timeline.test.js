@@ -133,7 +133,7 @@ test('a morning keeps the tagged block and shows the unnamed stretches', () => {
   assert.deepEqual(view.dayShare.tags.map((tag) => tag.name), ['投简历']);
   assert.equal(view.timeline.bars[0].label, '07:45–09:00');
   assert.deepEqual(view.timeline.gaps.map((gap) => gap.label), ['07:30–07:45', '09:00–10:00']);
-  assert.equal(view.timeline.gaps[0].name, 'Unnamed');
+  assert.equal(view.timeline.gaps[0].name, 'Lost time');
   assert.equal(view.timeline.gaps[1].open, true);
   assert.equal(view.timeline.hours[0].label, '7');
   assert.equal(view.timeline.hours.at(-1).label, '10');

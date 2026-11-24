@@ -29,7 +29,21 @@ Type a tag and press Return. **Start** begins the block. **Pause** holds it. **E
 
 A count-up leaves out sleep, a closed lid, and the lock screen on its own. If the Mac stays awake and you do not touch the mouse or the keyboard for 5 minutes, Glen marks that stretch from the moment you stopped. When you come back it asks whether to keep it. The stretch stays unless you drop it. A countdown is left alone.
 
-The day view leads with that day’s timeline. Click Start and End to set how far the day runs. A block you timed is registered time, including one that is still running. A meeting already on Google Calendar keeps its title in its own stretch. Every other stretch inside those bounds is unnamed, and it stays lost until you give it a tag. Click it and pick a tag you already use, or type a few words. Leave unnamed, and it stays unnamed. Click a block to change its tag or its times, or to delete it. Below the timeline, the week is columns with a mark labeled as the day’s target. It starts at 6h. Click the mark and type another, such as 5h or 7h 30m. The day and the week still split across tags. Glen does not guess what an unnamed stretch was, and it does not read the app, the site, or the window.
+The day view leads with that day’s timeline. Click Start and End to set how far the day runs. A block you timed is registered time, including one that is still running. A meeting already on Google Calendar keeps its title in its own stretch. Every other stretch inside those bounds is lost time until you give it a tag. Click it and pick a tag you already use, or type a few words. Leave as lost time, and it stays lost time. Click a block to change its tag or its times, or to delete it. Below the timeline, the week is columns with a mark labeled as the day’s target. It starts at 6h. Click the mark and type another, such as 5h or 7h 30m. The day and the week still split across tags. Glen does not guess what lost time was, and it does not read the app, the site, or the window.
+
+## Pictures
+
+A countdown, the thin bar, and one Monday from 07:30 to 22:30. Lost time is still open in two of them.
+
+![Countdown with seconds](docs/demo/glen-demo-timer.png)
+
+![Thin bar](docs/demo/glen-demo-mini.png)
+
+![The day, timeline first](docs/demo/glen-demo-day.png)
+
+![Choosing a tag for lost time](docs/demo/glen-demo-tag.png)
+
+![Setting the start and end](docs/demo/glen-demo-bounds.png)
 
 ## Where the history lives
 

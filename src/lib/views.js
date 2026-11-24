@@ -243,7 +243,7 @@ function timelineFor(day, blocks, meetings, tags, now, chosen) {
       const open = liveEdge && gap.end === spanEnd;
       return {
         key: open ? `gap@${gap.start}@open` : `gap@${gap.start}@${gap.end}`,
-        name: 'Unnamed',
+        name: 'Lost time',
         label: `${formatHM(gap.start)}–${formatHM(gap.end)}`,
         startLabel: formatHM(gap.start),
         endLabel: formatHM(gap.end),
