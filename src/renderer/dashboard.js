@@ -36,20 +36,23 @@ function renderWeek(view) {
   week.innerHTML = `<div class="target${view.dayTargetMs > 0 ? '' : ' off'}" style="bottom:calc(20px + ${mark}px)"><button type="button" id="day-target">${esc(label)}</button></div><div class="week-grid">${grid}</div>`;
   if (draft != null) openTargetEditor(draft);
 }
+function boundsText(view) {
+  if (view.boundsStart && view.boundsEnd) return `Start ${view.boundsStart} · End ${view.boundsEnd}`;
+  return 'Start and end';
+}
 function renderTimeline(view) {
-  const awakeInput = document.getElementById('awake-input');
-  const awakeDraft = awakeInput && document.activeElement === awakeInput ? awakeInput.value : null;
-  if (awakeInput && awakeInput._onBlur) awakeInput.removeEventListener('blur', awakeInput._onBlur);
   const line = view.timeline;
   const gaps = line && line.gaps ? line.gaps : [];
-  if (!line || (!line.bars.length && !line.meetings.length && !gaps.length)) {
-    timeline.hidden = true;
-    timeline.replaceChildren();
+  const empty = !line || (!line.bars.length && !line.meetings.length && !gaps.length);
+  timeline.hidden = false;
+  const bounds = `<button type="button" class="bounds" data-bounds>${esc(boundsText(view))}</button>`;
+  if (empty) {
+    timeline.innerHTML = `<div class="timeline-head"><p class="kicker">Hours</p><div class="timeline-keys">${bounds}</div></div>`;
     if (editingKey) placeBlockCard(null);
     if (gapKey) placeGapCard(null);
+    if (boundsOpen) placeBoundsCard();
     return;
   }
-  timeline.hidden = false;
   const hours = line.hours.map((hour, index) => {
     const edge = index === 0 ? 'left:0' : (index === line.hours.length - 1 ? 'right:0' : `left:${hour.left}%;transform:translateX(-50%)`);
     return `<span style="${edge}">${esc(hour.label)}</span>`;
@@ -65,13 +68,19 @@ function renderTimeline(view) {
   }).join('');
   const bars = line.bars.map((bar) => `<button type="button" class="bar ${esc(bar.hue)}${bar.left + bar.width > 88 ? ' end' : ''}${bar.key === editingKey ? ' picked' : ''}" data-key="${esc(bar.key)}" style="left:${bar.left}%;width:${bar.width}%" aria-label="${esc(bar.name)} ${esc(bar.label)}"><span class="cap"><span class="name">${esc(bar.name)}</span><span class="when">${esc(bar.label)}</span></span></button>`).join('');
   const meetings = line.meetings.map((meeting) => `<div class="meet" style="left:${meeting.left}%;width:${Math.max(meeting.width, 0.6)}%"><span>${esc(meeting.title)}</span></div>`).join('');
-  const key = line.meetings.length ? '<p class="cal-key"><i></i> 日历</p>' : '';
-  const awakeLabel = view.awakeLabel ? `醒 ${view.awakeLabel}` : '醒';
+  const key = line.meetings.length ? '<p class="cal-key"><i></i> on the calendar</p>' : '';
   const note = view.meetingsError ? `<p class="timeline-note">${esc(view.meetingsError)}</p>` : '';
-  timeline.innerHTML = `<div class="timeline-head"><p class="kicker">Hours</p><div class="timeline-keys"><button type="button" class="awake" data-awake>${esc(awakeLabel)}</button>${key}</div></div><div class="ruler">${hours}</div><div class="lane">${lines}${gapHtml}${bars}${meetings}</div>${note}`;
-  if (awakeDraft != null) openAwakeEditor(awakeDraft);
+  timeline.innerHTML = `<div class="timeline-head"><p class="kicker">Hours</p><div class="timeline-keys">${bounds}${key}</div></div><div class="ruler">${hours}</div><div class="lane">${lines}${gapHtml}${bars}${meetings}</div>${note}`;
   if (editingKey) placeBlockCard(line.bars.find((bar) => bar.key === editingKey));
   if (gapKey) placeGapCard(gaps.find((gap) => gap.key === gapKey));
+  if (boundsOpen) placeBoundsCard();
+}
+function renderGapTags(view) {
+  const box = document.getElementById('gap-tags');
+  if (!box) return;
+  const names = view.tagNames || [];
+  box.hidden = names.length === 0;
+  box.innerHTML = names.map((name) => `<button type="button" data-word="${esc(name)}">${esc(name)}</button>`).join('');
 }
 function renderDay(view) {
   heading.textContent = view.heading;
@@ -79,6 +88,7 @@ function renderDay(view) {
   renderWeek(view);
   dayShare.innerHTML = shareMarkup('Day', view.dayShare ? view.dayShare.totalLabel : view.totalLabel, view.dayShare ? view.dayShare.tags : []);
   weekShareEl.innerHTML = shareMarkup('Week', view.weekShare ? view.weekShare.totalLabel : '', view.weekShare ? view.weekShare.tags : []);
+  renderGapTags(view);
   renderTimeline(view);
 }
 function openTargetEditor(draft) {
@@ -111,6 +121,7 @@ function openTargetEditor(draft) {
 }
 let editingKey = '';
 let gapKey = '';
+let boundsOpen = false;
 let filling = false;
 let latest = null;
 function placeBlockCard(bar) {
@@ -131,36 +142,37 @@ function placeBlockCard(bar) {
   if (document.activeElement !== end) end.value = bar.endLabel;
   if (document.activeElement !== tag) headingEl.textContent = bar.name;
 }
-function openAwakeEditor(draft) {
-  const button = timeline.querySelector('[data-awake]');
-  if (!button) return;
-  const input = document.createElement('input');
-  input.id = 'awake-input';
-  input.className = 'awake';
-  const shown = button.textContent.replace(/^醒\s*/, '');
-  input.value = draft == null ? shown : draft;
-  input.setAttribute('aria-label', 'Awake');
-  input.placeholder = '07:30';
-  input.spellcheck = false;
-  input.autocomplete = 'off';
-  button.replaceWith(input);
-  input.focus();
-  if (draft == null) input.select();
-  const finish = (save) => {
-    input.removeEventListener('blur', onBlur);
-    input.removeEventListener('keydown', onKey);
-    if (input.isConnected) input.remove();
-    const done = save && latest ? glen.setAwake(latest.day, input.value.trim()) : Promise.resolve();
-    done.finally(() => glen.getDashboard().then((next) => render(next, true)));
-  };
-  const onBlur = () => finish(true);
-  const onKey = (event) => {
-    if (event.key === 'Enter') { event.preventDefault(); finish(true); }
-    if (event.key === 'Escape') { event.preventDefault(); finish(false); }
-  };
-  input._onBlur = onBlur;
-  input.addEventListener('blur', onBlur);
-  input.addEventListener('keydown', onKey);
+function placeBoundsCard() {
+  const card = document.getElementById('bounds-card');
+  if (!card) return;
+  if (!boundsOpen) { card.hidden = true; return; }
+  const width = timeline.clientWidth || 280;
+  card.hidden = false;
+  card.style.left = `${Math.max(0, width - 280)}px`;
+  card.style.top = `${(timeline.offsetTop || 0) + 32}px`;
+  const start = document.getElementById('bounds-start');
+  const end = document.getElementById('bounds-end');
+  if (latest && document.activeElement !== start) start.value = latest.boundsStart || '';
+  if (latest && document.activeElement !== end) end.value = latest.boundsEnd || '';
+}
+function openBounds() {
+  if (boundsOpen) { boundsOpen = false; placeBoundsCard(); return; }
+  boundsOpen = true;
+  gapKey = '';
+  placeGapCard(null);
+  editingKey = '';
+  placeBlockCard(null);
+  placeBoundsCard();
+  const start = document.getElementById('bounds-start');
+  start.focus();
+  start.select();
+}
+function saveBounds() {
+  if (!latest || !boundsOpen) return;
+  const start = document.getElementById('bounds-start').value.trim();
+  const end = document.getElementById('bounds-end').value.trim();
+  if (start === (latest.boundsStart || '') && end === (latest.boundsEnd || '')) return;
+  glen.setDayBounds({ day: latest.day, start, end });
 }
 function placeGapCard(gap) {
   const card = document.getElementById('gap-card');
@@ -179,6 +191,8 @@ function openBlock(key) {
   if (!bar) return;
   gapKey = '';
   placeGapCard(null);
+  boundsOpen = false;
+  placeBoundsCard();
   editingKey = key;
   document.getElementById('block-tag').value = bar.name;
   document.getElementById('block-start').value = bar.startLabel;
@@ -193,6 +207,8 @@ function openGap(key) {
   if (!gap) return;
   editingKey = '';
   placeBlockCard(null);
+  boundsOpen = false;
+  placeBoundsCard();
   gapKey = key;
   const name = document.getElementById('gap-name');
   if (document.activeElement !== name) name.value = '';
@@ -234,14 +250,15 @@ function render(view, force) {
   const stamp = JSON.stringify({
     heading: view.heading, totalLabel: view.totalLabel, week: view.week,
     dayShare: view.dayShare, weekShare: view.weekShare, timeline: view.timeline,
-    dayTargetMs: view.dayTargetMs, meetingsError: view.meetingsError, awakeLabel: view.awakeLabel,
+    dayTargetMs: view.dayTargetMs, meetingsError: view.meetingsError,
+    boundsStart: view.boundsStart, boundsEnd: view.boundsEnd, tagNames: view.tagNames,
   });
   if (force || stamp !== dayStamp) { dayStamp = stamp; renderDay(view); }
 }
 document.getElementById('earlier').addEventListener('click', () => glen.shiftDay(-1));
 document.getElementById('later').addEventListener('click', () => glen.shiftDay(1));
 timeline.addEventListener('click', (event) => {
-  if (event.target.closest('[data-awake]')) { openAwakeEditor(null); return; }
+  if (event.target.closest('[data-bounds]')) { openBounds(); return; }
   const hit = event.target.closest('[data-key]');
   if (!hit) return;
   if (hit.dataset.kind === 'gap') openGap(hit.dataset.key);
@@ -254,6 +271,13 @@ document.getElementById('gap-card').addEventListener('click', (event) => {
 document.getElementById('gap-name').addEventListener('keydown', (event) => {
   if (event.key === 'Enter') { event.preventDefault(); fillNamed(event.target.value); }
 });
+for (const id of ['bounds-start', 'bounds-end']) {
+  document.getElementById(id).addEventListener('change', saveBounds);
+  document.getElementById(id).addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') { event.preventDefault(); event.target.blur(); }
+    if (event.key === 'Escape') { boundsOpen = false; placeBoundsCard(); }
+  });
+}
 document.getElementById('gap-leave').addEventListener('click', () => {
   gapKey = '';
   placeGapCard(null);

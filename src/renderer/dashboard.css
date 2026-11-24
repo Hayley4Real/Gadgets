@@ -14,7 +14,7 @@ body.mac .shell { padding-top: 52px; }
 .mark { margin-bottom: 28px; }
 .nav { display: flex; align-items: baseline; gap: 22px; }
 h1 { margin: 0; font-family: "Instrument Serif", Palatino, "WenQuanYi Micro Hei", "Droid Sans Fallback", serif; font-weight: 400; font-size: 64px; letter-spacing: -0.035em; line-height: 0.95; }
-.total { margin: 18px 0 0; font-family: "Instrument Serif", Palatino, "WenQuanYi Micro Hei", "Droid Sans Fallback", serif; font-size: 36px; }
+.total { margin: 40px 0 0; font-family: "Instrument Serif", Palatino, "WenQuanYi Micro Hei", "Droid Sans Fallback", serif; font-size: 36px; }
 button, input { font: inherit; color: inherit; }
 .nav button { border: 0; background: transparent; padding: 0; color: var(--muted); cursor: pointer; }
 .nav button:hover { color: var(--ink); }
@@ -33,12 +33,12 @@ button:focus-visible, input:focus-visible { outline: 1px solid rgba(26, 31, 28, 
 .week .target.off { border-top-color: transparent; }
 .week .target button, .week .target input { pointer-events: auto; position: absolute; right: 0; top: -16px; border: 0; background: var(--paper); padding: 0 0 0 8px; color: var(--muted); font: inherit; font-size: 11px; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase; cursor: pointer; }
 .week .target input { width: 8ch; text-align: right; letter-spacing: 0.04em; text-transform: none; color: var(--ink); border-bottom: 1px solid var(--line); cursor: text; }
+.timeline-wrap { margin-top: 36px; }
 .timeline { margin: 8px 0 12px; }
 .timeline-head { display: flex; justify-content: space-between; align-items: baseline; }
 .timeline-keys { display: flex; align-items: center; gap: 18px; }
-.awake { border: 0; background: transparent; padding: 0; color: var(--muted); font: inherit; font-size: 12px; letter-spacing: 0.08em; cursor: pointer; }
-input.awake { width: 9ch; text-align: right; letter-spacing: 0.04em; color: var(--ink); border-bottom: 1px solid var(--line); cursor: text; }
-.awake:hover { color: var(--ink); }
+.bounds { border: 0; background: transparent; padding: 0; color: var(--ink); font: inherit; font-size: 13px; letter-spacing: 0; font-variant-numeric: tabular-nums; cursor: pointer; }
+.bounds:hover { color: var(--muted); }
 .cal-key { margin: 0; color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 8px; }
 .cal-key i { width: 22px; height: 8px; border: 1px dashed rgba(26, 31, 28, 0.45); background: rgba(26, 31, 28, 0.03); }
 .ruler { position: relative; height: 18px; margin: 14px 0 48px; }
@@ -79,6 +79,7 @@ button.gap {
 .gap-when { margin: -6px 0 14px; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
 .gap-prompt { margin: 0 0 10px; font-size: 15px; color: var(--ink); }
 .gap-words { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0 0 18px; }
+.gap-words[hidden] { display: none; }
 .gap-words button { border: 0; border-bottom: 1px solid var(--ink); background: transparent; padding: 0 0 2px; cursor: pointer; font: inherit; font-size: 18px; }
 .gap-write { display: grid; gap: 6px; margin: 0 0 16px; font-size: 15px; color: var(--ink); letter-spacing: 0; text-transform: none; }
 .gap-write input { border: 0; border-bottom: 1px solid var(--line); background: transparent; padding: 8px 0; font-size: 16px; letter-spacing: 0; text-transform: none; color: var(--ink); }

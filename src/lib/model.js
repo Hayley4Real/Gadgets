@@ -33,7 +33,7 @@ function initialState() {
     version: 1,
     tags: [],
     sessions: [],
-    awake: {},
+    dayBounds: {},
     syncRecords: {},
     grokDays: {},
     settings: {
@@ -172,7 +172,7 @@ function normalize(raw) {
     version: 1,
     tags,
     sessions: settled,
-    awake: cleanAwake(raw.awake),
+    dayBounds: cleanDayBounds(raw.dayBounds, raw.awake),
     syncRecords,
     grokDays,
     settings: {
@@ -397,30 +397,48 @@ function fillGap(state, start, end, rawName, now) {
   return { ...state, tags, sessions: [...state.sessions, session] };
 }
 
-function setAwake(state, day, ms) {
+function setDayBounds(state, day, start, end) {
   if (!isDayKey(day)) throw new GlenError('Unknown day.');
-  const awake = { ...(state.awake || {}) };
-  if (ms == null) {
-    if (!(day in awake)) return state;
-    delete awake[day];
-    return { ...state, awake };
+  const dayBounds = { ...(state.dayBounds || {}) };
+  if (start == null && end == null) {
+    if (!(day in dayBounds)) return state;
+    delete dayBounds[day];
+    return { ...state, dayBounds };
   }
-  if (typeof ms !== 'number' || dayKey(ms) !== day) throw new GlenError('Use a time like 07:30.');
-  if (awake[day] === ms) return state;
-  awake[day] = ms;
-  return { ...state, awake };
+  if (typeof start !== 'number' || typeof end !== 'number' || dayKey(start) !== day || dayKey(end) !== day) {
+    throw new GlenError('Use a time like 07:30.');
+  }
+  if (end <= start) throw new GlenError('End has to be after the start.');
+  const prev = dayBounds[day];
+  if (prev && prev.start === start && prev.end === end) return state;
+  dayBounds[day] = { start, end };
+  return { ...state, dayBounds };
 }
 
-function cleanAwake(raw) {
-  const awake = {};
-  if (!raw || typeof raw !== 'object') return awake;
-  for (const [day, value] of Object.entries(raw)) {
-    if (!isDayKey(day)) continue;
-    const ms = Number(value);
-    if (!Number.isFinite(ms) || dayKey(ms) !== day) continue;
-    awake[day] = ms;
+function cleanDayBounds(raw, awake) {
+  const dayBounds = {};
+  if (raw && typeof raw === 'object') {
+    for (const [day, value] of Object.entries(raw)) {
+      if (!isDayKey(day) || !value || typeof value !== 'object') continue;
+      const item = {};
+      const start = Number(value.start);
+      const end = Number(value.end);
+      if (Number.isFinite(start) && dayKey(start) === day) item.start = start;
+      if (Number.isFinite(end) && dayKey(end) === day) item.end = end;
+      if (item.start != null && item.end != null && item.end <= item.start) continue;
+      if (item.start == null && item.end == null) continue;
+      dayBounds[day] = item;
+    }
   }
-  return awake;
+  if (awake && typeof awake === 'object') {
+    for (const [day, value] of Object.entries(awake)) {
+      if (dayBounds[day] || !isDayKey(day)) continue;
+      const ms = Number(value);
+      if (!Number.isFinite(ms) || dayKey(ms) !== day) continue;
+      dayBounds[day] = { start: ms };
+    }
+  }
+  return dayBounds;
 }
 
 function moveBlock(state, segmentId, patch, now) {
@@ -581,7 +599,7 @@ module.exports = {
   retagBlock,
   moveBlock,
   fillGap,
-  setAwake,
+  setDayBounds,
   tick,
   setMode,
   setShowSeconds,

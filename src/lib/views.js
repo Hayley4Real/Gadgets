@@ -134,7 +134,11 @@ function mergeIntervals(intervals) {
   return merged;
 }
 
-function timelineFor(day, blocks, meetings, tags, now, awakeAt) {
+function inDay(ms, bounds) {
+  return typeof ms === 'number' && ms >= bounds.start && ms < bounds.end;
+}
+
+function timelineFor(day, blocks, meetings, tags, now, chosen) {
   const bounds = dayBounds(day);
   const today = typeof now === 'number' && dayKey(now) === day;
   const cap = today ? Math.min(Math.max(now, bounds.start), bounds.end) : null;
@@ -175,12 +179,25 @@ function timelineFor(day, blocks, meetings, tags, now, awakeAt) {
   let spanStart = merged.length ? merged[0].start : null;
   let spanEnd = merged.length ? merged[merged.length - 1].end : null;
   if (cap != null && spanStart != null && cap > spanStart) spanEnd = Math.max(spanEnd, cap);
-  const awake = typeof awakeAt === 'number' && awakeAt >= bounds.start && awakeAt < bounds.end ? awakeAt : null;
-  if (awake != null && (spanStart == null || awake < spanStart)) {
-    const endForAwake = spanStart == null ? cap : spanEnd;
-    if (endForAwake != null && awake < endForAwake) {
-      spanStart = awake;
-      if (spanEnd == null) spanEnd = endForAwake;
+  const chosenStart = chosen && inDay(chosen.start, bounds) ? chosen.start : null;
+  const chosenEnd = chosen && inDay(chosen.end, bounds) ? chosen.end : null;
+  if (chosenStart != null) {
+    const endRef = spanEnd != null ? spanEnd : cap;
+    if (endRef != null && chosenStart < endRef && (spanStart == null || chosenStart < spanStart)) {
+      spanStart = chosenStart;
+      if (spanEnd == null) spanEnd = endRef;
+    }
+  }
+  if (chosenEnd != null && spanStart != null && chosenEnd > spanStart) {
+    const limited = cap != null ? Math.min(chosenEnd, cap) : chosenEnd;
+    const floor = merged.length ? merged[merged.length - 1].end : spanStart;
+    if (limited > spanStart) spanEnd = Math.max(floor, limited);
+  }
+  if (spanStart == null && chosenStart != null && chosenEnd != null && chosenEnd > chosenStart) {
+    const limited = cap != null ? Math.min(chosenEnd, cap) : chosenEnd;
+    if (limited > chosenStart) {
+      spanStart = chosenStart;
+      spanEnd = limited;
     }
   }
   const gaps = [];
@@ -206,7 +223,11 @@ function timelineFor(day, blocks, meetings, tags, now, awakeAt) {
   if (windowEnd <= windowStart) windowEnd = windowStart + 60 * 60 * 1000;
   const window = { start: windowStart, end: windowEnd };
   const liveEdge = cap != null && spanEnd === cap;
+  const span = spanStart != null && spanEnd != null && spanEnd > spanStart
+    ? { start: spanStart, end: spanEnd, startLabel: formatHM(spanStart), endLabel: formatHM(spanEnd) }
+    : null;
   return {
+    span,
     hours: hourMarks(windowStart, windowEnd),
     bars: bars.map((bar) => ({
       key: bar.key,
@@ -222,7 +243,7 @@ function timelineFor(day, blocks, meetings, tags, now, awakeAt) {
       const open = liveEdge && gap.end === spanEnd;
       return {
         key: open ? `gap@${gap.start}@open` : `gap@${gap.start}@${gap.end}`,
-        name: '空白',
+        name: 'Unnamed',
         label: `${formatHM(gap.start)}–${formatHM(gap.end)}`,
         startLabel: formatHM(gap.start),
         endLabel: formatHM(gap.end),
@@ -252,7 +273,9 @@ function dashboardView(state, day, now, live = {}) {
   const dayTargetMs = state.settings.dayTargetMs ?? (6 * 60 * 60 * 1000);
   const scaleMs = Math.max(peakMs, dayTargetMs, 1);
   const meetingItems = live.meetingsDay === selected && Array.isArray(live.meetings) ? live.meetings : [];
-  const awakeAt = state.awake && Number.isFinite(state.awake[selected]) ? state.awake[selected] : null;
+  const stored = state.dayBounds && state.dayBounds[selected] ? state.dayBounds[selected] : null;
+  const timeline = timelineFor(selected, detail.blocks, meetingItems, detail.tags, now, stored);
+  const span = timeline && timeline.span;
   return {
     sentAt: now,
     today,
@@ -271,8 +294,10 @@ function dashboardView(state, day, now, live = {}) {
     dayTargetMs,
     dayTargetLabel: formatDayTarget(dayTargetMs),
     scaleMs,
-    awakeLabel: awakeAt == null ? '' : formatHM(awakeAt),
-    timeline: timelineFor(selected, detail.blocks, meetingItems, detail.tags, now, awakeAt),
+    boundsStart: span ? span.startLabel : '',
+    boundsEnd: span ? span.endLabel : '',
+    tagNames: state.tags.map((tag) => tag.name),
+    timeline,
     meetingsError: live.meetingsDay === selected ? (live.meetingsError || null) : null,
     week,
     sync: {

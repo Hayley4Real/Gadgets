@@ -124,12 +124,16 @@ function morning() {
 test('a morning keeps the tagged block and shows the unnamed stretches', () => {
   const { day, now, state } = morning();
   const view = dashboardView(state, day, now, {});
-  assert.equal(view.awakeLabel, '07:30');
+  assert.equal(view.boundsStart, '07:30');
+  assert.equal(view.boundsEnd, '10:00');
+  assert.equal(view.heading, 'Monday, November 23');
+  assert.equal(view.week[0].weekday, 'Mon');
   assert.equal(view.totalLabel, '1h 15m');
+  assert.deepEqual(view.tagNames, ['投简历']);
   assert.deepEqual(view.dayShare.tags.map((tag) => tag.name), ['投简历']);
   assert.equal(view.timeline.bars[0].label, '07:45–09:00');
   assert.deepEqual(view.timeline.gaps.map((gap) => gap.label), ['07:30–07:45', '09:00–10:00']);
-  assert.equal(view.timeline.gaps[0].name, '空白');
+  assert.equal(view.timeline.gaps[0].name, 'Unnamed');
   assert.equal(view.timeline.gaps[1].open, true);
   assert.equal(view.timeline.hours[0].label, '7');
   assert.equal(view.timeline.hours.at(-1).label, '10');
@@ -207,16 +211,38 @@ test('a seam shorter than a minute is not a gap', () => {
   assert.equal(view.timeline.gaps.length, 0);
 });
 
-test('awake is a time she sets, and a junk value is dropped', () => {
-  const wake = new Date(2026, 10, 23, 7, 30).getTime();
-  const next = model.setAwake(model.initialState(), '2026-11-23', wake);
+test('day start and end are times she sets, and a junk value is dropped', () => {
+  const start = new Date(2026, 10, 23, 7, 30).getTime();
+  const end = new Date(2026, 10, 23, 10, 0).getTime();
+  const next = model.setDayBounds(model.initialState(), '2026-11-23', start, end);
   const kept = model.normalize(JSON.parse(JSON.stringify(next)));
-  assert.equal(kept.awake['2026-11-23'], wake);
-  const cleared = model.setAwake(kept, '2026-11-23', null);
-  assert.equal(cleared.awake['2026-11-23'], undefined);
-  const dirty = model.normalize({ awake: { nope: wake, '2026-11-24': wake, '2026-11-23': wake } });
-  assert.deepEqual(dirty.awake, { '2026-11-23': wake });
-  assert.throws(() => model.setAwake(model.initialState(), '2026-11-23', at(7, 30)), /07:30/);
+  assert.deepEqual(kept.dayBounds['2026-11-23'], { start, end });
+  const cleared = model.setDayBounds(kept, '2026-11-23', null, null);
+  assert.equal(cleared.dayBounds['2026-11-23'], undefined);
+  const fromAwake = model.normalize({ awake: { '2026-11-23': start } });
+  assert.deepEqual(fromAwake.dayBounds['2026-11-23'], { start });
+  const dirty = model.normalize({
+    dayBounds: { nope: { start, end }, '2026-11-24': { start, end: start } },
+  });
+  assert.equal(dirty.dayBounds.nope, undefined);
+  assert.equal(dirty.dayBounds['2026-11-24'], undefined);
+  assert.throws(() => model.setDayBounds(model.initialState(), '2026-11-23', end, start), /after the start/);
+  assert.throws(() => model.setDayBounds(model.initialState(), '2026-11-23', at(7, 30), end), /07:30/);
+});
+
+test('an end she sets stops the lost stretch, and a block stays inside the day', () => {
+  const state = model.setDayBounds(model.normalize({
+    tags: [{ id: 'jobs', name: 'Applications', hue: 'sage' }],
+    sessions: [{
+      id: 's', tagId: 'jobs', mode: 'up', status: 'done',
+      segments: [{ id: 'a', start: at(8, 0), end: at(9, 0) }],
+    }],
+  }), '2026-11-19', at(7, 30), at(10, 0));
+  const view = dashboardView(state, '2026-11-19', at(12, 0), {});
+  assert.equal(view.boundsStart, '07:30');
+  assert.equal(view.boundsEnd, '10:00');
+  assert.deepEqual(view.timeline.gaps.map((gap) => gap.label), ['07:30–08:00', '09:00–10:00']);
+  assert.equal(view.timeline.bars[0].name, 'Applications');
 });
 
 test('listing events asks Google for that local day only', async () => {

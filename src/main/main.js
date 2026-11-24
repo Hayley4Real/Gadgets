@@ -414,16 +414,19 @@ function installIpc() {
     if (start > now + 60000 || end > now + 60000) return { error: 'That time has not happened yet.' };
     return apply((current) => model.fillGap(current, start, end, input.name, now));
   });
-  ipcMain.handle('day:awake', (_e, payload) => {
+  ipcMain.handle('day:bounds', (_e, payload) => {
     const input = payload && typeof payload === 'object' ? payload : {};
     const day = String(input.day || '');
     if (!time.isDayKey(day)) return { error: 'Unknown day.' };
-    const text = typeof input.time === 'string' ? input.time.trim() : '';
-    if (!text) return apply((current) => model.setAwake(current, day, null));
-    const ms = time.clockOnDay(day, text);
-    if (ms == null) return { error: 'Use a time like 07:30.' };
-    if (ms > Date.now() + 60000) return { error: 'That time has not happened yet.' };
-    return apply((current) => model.setAwake(current, day, ms));
+    const startText = typeof input.start === 'string' ? input.start.trim() : '';
+    const endText = typeof input.end === 'string' ? input.end.trim() : '';
+    if (!startText && !endText) return apply((current) => model.setDayBounds(current, day, null, null));
+    const start = time.clockOnDay(day, startText);
+    const end = time.clockOnDay(day, endText);
+    if (start == null || end == null) return { error: 'Use a time like 07:30.' };
+    const now = Date.now();
+    if (start > now + 60000 || end > now + 60000) return { error: 'That time has not happened yet.' };
+    return apply((current) => model.setDayBounds(current, day, start, end));
   });
   ipcMain.handle('day-target:set', (_e, text) => {
     const ms = time.parseDayTarget(text);

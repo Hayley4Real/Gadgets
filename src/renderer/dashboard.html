@@ -16,13 +16,7 @@
           <h1 id="heading"></h1>
           <button type="button" id="later">later</button>
         </div>
-        <p id="total" class="total"></p>
       </header>
-      <div id="week" class="week" aria-label="Week"></div>
-      <div class="shares">
-        <section id="day-share" aria-label="This day by tag"></section>
-        <section id="week-share" aria-label="This week by tag"></section>
-      </div>
       <div class="timeline-wrap">
         <section id="timeline" class="timeline" hidden aria-label="Hours"></section>
         <form id="block-card" class="block-card" hidden>
@@ -35,17 +29,25 @@
           <button type="button" id="block-delete" class="delete">Delete</button>
         </form>
         <form id="gap-card" class="block-card" hidden>
-          <h2>空白</h2>
+          <h2>Unnamed</h2>
           <p id="gap-when" class="gap-when"></p>
-          <p class="gap-prompt">选一个</p>
-          <div class="gap-words" role="group" aria-label="选一个">
-            <button type="button" data-word="手机">手机</button>
-            <button type="button" data-word="吃饭">吃饭</button>
-            <button type="button" data-word="不知道">不知道</button>
-          </div>
-          <label class="gap-write">或者写几个字 <input id="gap-name" autocomplete="off" spellcheck="false" maxlength="40"></label>
-          <button type="button" id="gap-leave" class="delete">先空着</button>
+          <div id="gap-tags" class="gap-words" role="group" aria-label="Tags" hidden></div>
+          <label class="gap-write">Or a few words <input id="gap-name" autocomplete="off" spellcheck="false" maxlength="40"></label>
+          <button type="button" id="gap-leave" class="delete">Leave unnamed</button>
         </form>
+        <form id="bounds-card" class="block-card" hidden>
+          <h2>This day</h2>
+          <div class="block-times">
+            <label class="field">Start <input id="bounds-start" autocomplete="off" spellcheck="false" inputmode="numeric"></label>
+            <label class="field">End <input id="bounds-end" autocomplete="off" spellcheck="false" inputmode="numeric"></label>
+          </div>
+        </form>
+      </div>
+      <p id="total" class="total"></p>
+      <div id="week" class="week" aria-label="Week"></div>
+      <div class="shares">
+        <section id="day-share" aria-label="This day by tag"></section>
+        <section id="week-share" aria-label="This week by tag"></section>
       </div>
     </main>
   </div>

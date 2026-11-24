@@ -151,7 +151,7 @@ function timeZone() {
 
 function headingFor(day) {
   const [y, m, d] = day.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, {
+  return new Date(y, m - 1, d).toLocaleDateString('en-US', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -160,7 +160,7 @@ function headingFor(day) {
 
 function weekdayShort(day) {
   const [y, m, d] = day.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short' });
+  return new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short' });
 }
 
 module.exports = {
