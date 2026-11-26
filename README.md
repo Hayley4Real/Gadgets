@@ -1,6 +1,6 @@
 # Glen
 
-A quiet timer for a Mac. It sits above your other windows. You count up, or count down on a split-flap clock, and you name what the time was for. The day view reads that time. Nothing is sent anywhere unless you choose Google Calendar or Grok.
+A quiet timer for a Mac. It sits above your other windows. You count up, or count down on a split-flap clock, and you name what the time was for. The day view reads that time.
 
 ## Run it on a Mac
 
