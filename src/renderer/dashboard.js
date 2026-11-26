@@ -122,6 +122,7 @@ function openTargetEditor(draft) {
 let editingKey = '';
 let gapKey = '';
 let pieceSide = '';
+let cutChoice = '';
 let boundsOpen = false;
 let filling = false;
 let latest = null;
@@ -212,10 +213,12 @@ function openGap(key) {
   placeBoundsCard();
   gapKey = key;
   pieceSide = '';
+  cutChoice = '';
   const name = document.getElementById('gap-name');
   const cut = document.getElementById('gap-cut');
   if (document.activeElement !== name) name.value = '';
   if (document.activeElement !== cut) cut.value = '';
+  showProposal(gap);
   showPieces();
   placeGapCard(gap);
   timeline.querySelectorAll('.gap').forEach((el) => el.classList.toggle('picked', el.dataset.key === key));
@@ -236,10 +239,37 @@ function cutOnGap(gap, text) {
   if (at - gap.start < 60000 || gap.end - at < 60000) return null;
   return at;
 }
+function proposedCut(gap) {
+  if (!gap) return null;
+  const mid = new Date(gap.start + Math.round((gap.end - gap.start) / 2));
+  mid.setSeconds(0, 0);
+  let at = mid.getTime();
+  if (at - gap.start < 60000) at = gap.start + 60000;
+  if (gap.end - at < 60000) at = gap.end - 60000;
+  if (at - gap.start < 60000 || gap.end - at < 60000) return null;
+  return at;
+}
+function showProposal(gap) {
+  const button = document.getElementById('gap-propose');
+  if (!button) return;
+  const at = proposedCut(gap);
+  button.hidden = at == null;
+  if (at == null) return;
+  button.textContent = hm(at);
+  const typed = document.getElementById('gap-cut').value.trim();
+  button.classList.toggle('picked', cutChoice === 'proposal' && !typed);
+}
+function activeCut(gap) {
+  const typed = document.getElementById('gap-cut').value.trim();
+  if (typed) return cutOnGap(gap, typed);
+  if (cutChoice === 'proposal') return proposedCut(gap);
+  return null;
+}
 function showPieces() {
   const box = document.getElementById('gap-pieces');
   const gap = latest && latest.timeline && (latest.timeline.gaps || []).find((item) => item.key === gapKey);
-  const cut = cutOnGap(gap, document.getElementById('gap-cut').value);
+  const cut = activeCut(gap);
+  showProposal(gap);
   if (!box) return;
   if (!gap || cut == null) {
     pieceSide = '';
@@ -260,7 +290,7 @@ function fillNamed(raw) {
   const gap = (latest.timeline.gaps || []).find((item) => item.key === gapKey);
   const name = String(raw || '').trim();
   if (!gap || !name) return;
-  const cut = cutOnGap(gap, document.getElementById('gap-cut').value);
+  const cut = activeCut(gap);
   if (cut != null && pieceSide !== 'before' && pieceSide !== 'after') return;
   let start = gap.start;
   let end = gap.open ? 'now' : gap.end;
@@ -319,7 +349,14 @@ document.getElementById('gap-card').addEventListener('click', (event) => {
   const word = event.target.closest('[data-word]');
   if (word) fillNamed(word.dataset.word);
 });
+document.getElementById('gap-propose').addEventListener('click', () => {
+  document.getElementById('gap-cut').value = '';
+  cutChoice = 'proposal';
+  pieceSide = '';
+  showPieces();
+});
 document.getElementById('gap-cut').addEventListener('input', () => {
+  if (document.getElementById('gap-cut').value.trim()) cutChoice = '';
   pieceSide = '';
   showPieces();
 });

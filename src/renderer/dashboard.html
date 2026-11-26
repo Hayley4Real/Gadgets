@@ -31,7 +31,11 @@
         <form id="gap-card" class="block-card" hidden>
           <h2>Lost time</h2>
           <p id="gap-when" class="gap-when"></p>
-          <label class="gap-write">Cut <input id="gap-cut" autocomplete="off" spellcheck="false" inputmode="numeric" placeholder="10:30" aria-label="Cut time"></label>
+          <p class="gap-prompt">Cut at</p>
+          <div class="gap-words">
+            <button type="button" id="gap-propose"></button>
+          </div>
+          <label class="gap-write">Or type <input id="gap-cut" autocomplete="off" spellcheck="false" inputmode="numeric" aria-label="Your cut time"></label>
           <div id="gap-pieces" class="gap-words gap-pieces" role="group" aria-label="Pieces" hidden></div>
           <div id="gap-tags" class="gap-words" role="group" aria-label="Tags" hidden></div>
           <label class="gap-write">Or a few words <input id="gap-name" autocomplete="off" spellcheck="false" maxlength="40"></label>
