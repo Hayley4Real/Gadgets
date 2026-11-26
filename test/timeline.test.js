@@ -245,6 +245,32 @@ test('an end she sets stops the lost stretch, and a block stays inside the day',
   assert.equal(view.timeline.bars[0].name, 'Applications');
 });
 
+test('naming one side of lost time leaves the other side lost', () => {
+  const day = '2026-11-19';
+  let state = model.normalize({
+    tags: [
+      { id: 'jobs', name: 'Applications', hue: 'sage' },
+      { id: 'read', name: 'Reading', hue: 'slate' },
+    ],
+    sessions: [{
+      id: 's', tagId: 'jobs', mode: 'up', status: 'done',
+      segments: [{ id: 'a', start: at(7, 45), end: at(9, 0) }],
+    }],
+  });
+  state = model.setDayBounds(state, day, at(7, 30), at(13, 0));
+  state = model.fillGap(state, at(12, 0), at(13, 0), 'Lunch', at(13, 0));
+  const before = dashboardView(state, day, at(13, 0), {});
+  const lost = before.timeline.gaps.find((gap) => gap.label === '09:00–12:00');
+  assert.equal(lost && lost.name, 'Lost time');
+  state = model.fillGap(state, at(9, 0), at(10, 30), 'Reading', at(13, 0));
+  const after = dashboardView(state, day, at(13, 0), {});
+  assert.ok(after.timeline.bars.some((bar) => bar.name === 'Reading' && bar.label === '09:00–10:30'));
+  assert.deepEqual(
+    after.timeline.gaps.filter((gap) => gap.startLabel >= '09:00').map((gap) => `${gap.name} ${gap.label}`),
+    ['Lost time 10:30–12:00'],
+  );
+});
+
 test('listing events asks Google for that local day only', async () => {
   let seen = '';
   const fetchImpl = async (url) => {

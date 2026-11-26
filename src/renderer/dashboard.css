@@ -81,6 +81,8 @@ button.gap {
 .gap-words { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0 0 18px; }
 .gap-words[hidden] { display: none; }
 .gap-words button { border: 0; border-bottom: 1px solid var(--ink); background: transparent; padding: 0 0 2px; cursor: pointer; font: inherit; font-size: 18px; }
+.gap-pieces button { font-size: 15px; font-variant-numeric: tabular-nums; }
+.gap-pieces button.picked { border-bottom-width: 2px; }
 .gap-write { display: grid; gap: 6px; margin: 0 0 16px; font-size: 15px; color: var(--ink); letter-spacing: 0; text-transform: none; }
 .gap-write input { border: 0; border-bottom: 1px solid var(--line); background: transparent; padding: 8px 0; font-size: 16px; letter-spacing: 0; text-transform: none; color: var(--ink); }
 .block-times { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }

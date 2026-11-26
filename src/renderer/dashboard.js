@@ -121,6 +121,7 @@ function openTargetEditor(draft) {
 }
 let editingKey = '';
 let gapKey = '';
+let pieceSide = '';
 let boundsOpen = false;
 let filling = false;
 let latest = null;
@@ -210,22 +211,66 @@ function openGap(key) {
   boundsOpen = false;
   placeBoundsCard();
   gapKey = key;
+  pieceSide = '';
   const name = document.getElementById('gap-name');
+  const cut = document.getElementById('gap-cut');
   if (document.activeElement !== name) name.value = '';
+  if (document.activeElement !== cut) cut.value = '';
+  showPieces();
   placeGapCard(gap);
   timeline.querySelectorAll('.gap').forEach((el) => el.classList.toggle('picked', el.dataset.key === key));
   timeline.querySelectorAll('.bar').forEach((el) => el.classList.remove('picked'));
+}
+function hm(ms) {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+function cutOnGap(gap, text) {
+  const match = String(text || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!gap || !match) return null;
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (hour > 23 || minute > 59) return null;
+  const base = new Date(gap.start);
+  const at = new Date(base.getFullYear(), base.getMonth(), base.getDate(), hour, minute).getTime();
+  if (at - gap.start < 60000 || gap.end - at < 60000) return null;
+  return at;
+}
+function showPieces() {
+  const box = document.getElementById('gap-pieces');
+  const gap = latest && latest.timeline && (latest.timeline.gaps || []).find((item) => item.key === gapKey);
+  const cut = cutOnGap(gap, document.getElementById('gap-cut').value);
+  if (!box) return;
+  if (!gap || cut == null) {
+    pieceSide = '';
+    box.hidden = true;
+    box.replaceChildren();
+    return;
+  }
+  const before = `${hm(gap.start)}–${hm(cut)}`;
+  const after = `${hm(cut)}–${gap.open ? 'now' : hm(gap.end)}`;
+  box.hidden = false;
+  box.innerHTML = [
+    ['before', before],
+    ['after', after],
+  ].map(([side, label]) => `<button type="button" data-piece="${side}" class="${pieceSide === side ? 'picked' : ''}">${esc(label)}</button>`).join('');
 }
 function fillNamed(raw) {
   if (filling || !gapKey || !latest || !latest.timeline) return;
   const gap = (latest.timeline.gaps || []).find((item) => item.key === gapKey);
   const name = String(raw || '').trim();
   if (!gap || !name) return;
+  const cut = cutOnGap(gap, document.getElementById('gap-cut').value);
+  if (cut != null && pieceSide !== 'before' && pieceSide !== 'after') return;
+  let start = gap.start;
+  let end = gap.open ? 'now' : gap.end;
+  if (cut != null && pieceSide === 'before') end = cut;
+  if (cut != null && pieceSide === 'after') start = cut;
   filling = true;
   glen.fillGap({
     day: latest.day,
-    start: gap.start,
-    end: gap.open ? 'now' : gap.end,
+    start,
+    end,
     name,
   }).then((result) => {
     filling = false;
@@ -265,8 +310,18 @@ timeline.addEventListener('click', (event) => {
   else openBlock(hit.dataset.key);
 });
 document.getElementById('gap-card').addEventListener('click', (event) => {
+  const piece = event.target.closest('[data-piece]');
+  if (piece) {
+    pieceSide = piece.dataset.piece;
+    showPieces();
+    return;
+  }
   const word = event.target.closest('[data-word]');
   if (word) fillNamed(word.dataset.word);
+});
+document.getElementById('gap-cut').addEventListener('input', () => {
+  pieceSide = '';
+  showPieces();
 });
 document.getElementById('gap-name').addEventListener('keydown', (event) => {
   if (event.key === 'Enter') { event.preventDefault(); fillNamed(event.target.value); }
