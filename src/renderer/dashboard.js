@@ -37,8 +37,8 @@ function renderWeek(view) {
   if (draft != null) openTargetEditor(draft);
 }
 function boundsText(view) {
-  if (view.boundsStart && view.boundsEnd) return `Start ${view.boundsStart} · End ${view.boundsEnd}`;
-  return 'Start and end';
+  if (view.boundsStart && view.boundsEnd) return `Hours ${view.boundsStart}–${view.boundsEnd}`;
+  return 'Set hours';
 }
 function renderTimeline(view) {
   const line = view.timeline;
@@ -68,7 +68,7 @@ function renderTimeline(view) {
   }).join('');
   const bars = line.bars.map((bar) => `<button type="button" class="bar ${esc(bar.hue)}${bar.left + bar.width > 88 ? ' end' : ''}${bar.key === editingKey ? ' picked' : ''}" data-key="${esc(bar.key)}" style="left:${bar.left}%;width:${bar.width}%" aria-label="${esc(bar.name)} ${esc(bar.label)}"><span class="cap"><span class="name">${esc(bar.name)}</span><span class="when">${esc(bar.label)}</span></span></button>`).join('');
   const meetings = line.meetings.map((meeting) => `<div class="meet" style="left:${meeting.left}%;width:${Math.max(meeting.width, 0.6)}%"><span>${esc(meeting.title)}</span></div>`).join('');
-  const key = line.meetings.length ? '<p class="cal-key"><i></i> on the calendar</p>' : '';
+  const key = line.meetings.length ? '<p class="cal-key"><i></i> Calendar</p>' : '';
   const note = view.meetingsError ? `<p class="timeline-note">${esc(view.meetingsError)}</p>` : '';
   timeline.innerHTML = `<div class="timeline-head"><p class="kicker">Hours</p><div class="timeline-keys">${bounds}${key}</div></div><div class="ruler">${hours}</div><div class="lane">${lines}${gapHtml}${bars}${meetings}</div>${note}`;
   if (editingKey) placeBlockCard(line.bars.find((bar) => bar.key === editingKey));
@@ -255,7 +255,7 @@ function showProposal(gap) {
   const at = proposedCut(gap);
   button.hidden = at == null;
   if (at == null) return;
-  button.textContent = hm(at);
+  button.textContent = `Cut at ${hm(at)}`;
   const typed = document.getElementById('gap-cut').value.trim();
   button.classList.toggle('picked', cutChoice === 'proposal' && !typed);
 }

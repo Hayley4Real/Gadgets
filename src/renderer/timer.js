@@ -87,7 +87,7 @@ function paintChrome() {
   downButton.setAttribute('aria-pressed', String(view.mode === 'down'));
   upButton.disabled = view.locked;
   downButton.disabled = view.locked;
-  runButton.textContent = running ? 'pause' : paused ? 'resume' : 'start';
+  runButton.textContent = running ? 'Pause' : paused ? 'Resume' : 'Start';
   runButton.setAttribute('aria-label', runButton.textContent);
   endButton.hidden = !view.session;
   secButton.hidden = view.mode !== 'down';
@@ -97,7 +97,7 @@ function paintChrome() {
   const active = view.tags.find((tag) => tag.id === view.activeTagId);
   const name = view.done && view.doneTag ? view.doneTag : (active ? active.name : '');
   if (document.activeElement !== tagInput && tagInput.value !== name) tagInput.value = name;
-  miniTag.textContent = name || 'tag';
+  miniTag.textContent = name || 'Tag';
   tagList.replaceChildren();
   for (const tag of view.tags) {
     const option = document.createElement('option');
@@ -118,7 +118,7 @@ downButton.addEventListener('click', () => glen.setMode('down'));
 runButton.addEventListener('click', async () => {
   const result = await glen.toggleRun();
   if (result && result.error) {
-    tagInput.placeholder = 'name a tag';
+    tagInput.placeholder = 'Name a tag first';
     tagInput.focus();
   }
 });
@@ -168,7 +168,7 @@ async function commitTag() {
   committing = name;
   try {
     const result = await glen.commitTag(name);
-    if (result && result.error) tagInput.placeholder = 'name a tag';
+    if (result && result.error) tagInput.placeholder = 'Name a tag first';
   } finally {
     committing = null;
   }
