@@ -1,6 +1,5 @@
-# Glen
-
-Glen keeps Lost time on the day, so you can name it. The black window times one stretch at a time. You count up, or you count down.
+# Glen —- An attempt to catch lost time and fight time-blindness
+Glen keeps the time you lose, so you can give it a name, and when you look back, you'll find none of it was lost.
 
 ## Timer
 
