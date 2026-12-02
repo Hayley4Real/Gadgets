@@ -61,7 +61,7 @@ You can cut one stretch of Lost time into two. Glen offers one time. The button 
 
 ![Lost time before a cut](docs/demo/glen-split-before.png)
 
-![The offered time, and a field for your own](docs/demo/glen-split-cut.png)
+![Cut at 10:30, with a field for another time](docs/demo/glen-split-cut.png)
 
 ![One part named, the other still Lost time](docs/demo/glen-split-after.png)
 
