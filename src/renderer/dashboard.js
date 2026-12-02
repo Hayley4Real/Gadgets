@@ -36,6 +36,7 @@ function renderWeek(view) {
   week.innerHTML = `<div class="target${view.dayTargetMs > 0 ? '' : ' off'}" style="bottom:calc(20px + ${mark}px)"><button type="button" id="day-target">${esc(label)}</button></div><div class="week-grid">${grid}</div>`;
   if (draft != null) openTargetEditor(draft);
 }
+// The timeline control is labeled Hours, then the day's start and end.
 function boundsText(view) {
   if (view.boundsStart && view.boundsEnd) return `Hours ${view.boundsStart}–${view.boundsEnd}`;
   return 'Set hours';
