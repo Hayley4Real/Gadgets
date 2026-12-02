@@ -37,7 +37,7 @@ Under the line, the week is seven columns. Click a column to open that day. A ma
 
 Beneath the week, one side is headed Day. It shows this day by name. The other side is headed Week. It shows this week by name.
 
-![Monday, with Lost time still open](docs/demo/glen-demo-day.png)
+![Monday from 07:30 to 22:30, with Lost time still open](docs/demo/glen-demo-day.png)
 
 ## Hours
 
