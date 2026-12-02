@@ -84,7 +84,7 @@ npm start
 
 `npm install` downloads Electron. The first launch is unsigned, so macOS may refuse it. If it does, open System Settings, then Privacy & Security, then Open Anyway.
 
-The history stays on this Mac.
+The history stays on this Mac. Glen creates that folder when it saves.
 
 ```text
 ~/Library/Application Support/Glen/glen-data.json
